@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { formatRupiah } from '../utils/formatters';
 
-export default function InteractiveBarChart({ totalIncome, totalExpense, periodLabel }) {
+export default function InteractiveBarChart({ totalRevenue, netProfit, periodLabel }) {
   const canvasRef = useRef(null);
   const chartInstanceRef = useRef(null);
   const [chartReady, setChartReady] = useState(
@@ -32,14 +32,18 @@ export default function InteractiveBarChart({ totalIncome, totalExpense, periodL
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const profitVal = Number(netProfit) || 0;
+    const profitColor = profitVal >= 0 ? '#0369a1' : '#be123c';
+    const profitHover = profitVal >= 0 ? '#0f3a8a' : '#9f1239';
+
     chartInstanceRef.current = new window.Chart(ctx, {
       type: 'bar',
       data: {
         labels: [`Periode ${periodLabel}`],
         datasets: [
           {
-            label: 'Uang Masuk (Pemasukan)',
-            data: [Number(totalIncome) || 0],
+            label: 'Total Harga Jual (Penjualan)',
+            data: [Number(totalRevenue) || 0],
             backgroundColor: '#1d4ed8',
             hoverBackgroundColor: '#1e40af',
             borderRadius: 8,
@@ -47,10 +51,10 @@ export default function InteractiveBarChart({ totalIncome, totalExpense, periodL
             categoryPercentage: 0.62,
           },
           {
-            label: 'Uang Keluar (Pengeluaran)',
-            data: [Number(totalExpense) || 0],
-            backgroundColor: '#be123c',
-            hoverBackgroundColor: '#9f1239',
+            label: 'Akumulasi Keuntungan (Harga Jual - HPP)',
+            data: [profitVal],
+            backgroundColor: profitColor,
+            hoverBackgroundColor: profitHover,
             borderRadius: 8,
             barPercentage: 0.56,
             categoryPercentage: 0.62,
@@ -99,14 +103,17 @@ export default function InteractiveBarChart({ totalIncome, totalExpense, periodL
         chartInstanceRef.current.destroy();
       }
     };
-  }, [chartReady, totalIncome, totalExpense, periodLabel]);
+  }, [chartReady, totalRevenue, netProfit, periodLabel]);
 
-  const maxVal = Math.max(Number(totalIncome) || 0, Number(totalExpense) || 0, 1);
-  const inHeight = Math.max(8, Math.round(((Number(totalIncome) || 0) / maxVal) * 100));
-  const outHeight = Math.max(8, Math.round(((Number(totalExpense) || 0) / maxVal) * 100));
+  const maxVal = Math.max(Number(totalRevenue) || 0, Math.abs(Number(netProfit) || 0), 1);
+  const revHeight = Math.max(8, Math.round(((Number(totalRevenue) || 0) / maxVal) * 100));
+  const profHeight = Math.max(8, Math.round((Math.abs(Number(netProfit) || 0) / maxVal) * 100));
 
   return (
-    <div className="chart-canvas-stage" aria-label={`Grafik perbandingan kas periode ${periodLabel}`}>
+    <div
+      className="chart-canvas-stage"
+      aria-label={`Grafik perbandingan penjualan dan akumulasi keuntungan periode ${periodLabel}`}
+    >
       {chartReady ? (
         <canvas ref={canvasRef} />
       ) : (
@@ -131,10 +138,10 @@ export default function InteractiveBarChart({ totalIncome, totalExpense, periodL
             }}
           >
             <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#1d4ed8' }}>
-              {formatRupiah(totalIncome)}
+              {formatRupiah(totalRevenue)}
             </span>
-            <div style={{ width: '76px', height: `${inHeight}%`, background: '#1d4ed8', borderRadius: '8px 8px 0 0' }} />
-            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Pemasukan</span>
+            <div style={{ width: '76px', height: `${revHeight}%`, background: '#1d4ed8', borderRadius: '8px 8px 0 0' }} />
+            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Total Harga Jual</span>
           </div>
           <div
             style={{
@@ -146,11 +153,11 @@ export default function InteractiveBarChart({ totalIncome, totalExpense, periodL
               justifyContent: 'flex-end',
             }}
           >
-            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#be123c' }}>
-              {formatRupiah(totalExpense)}
+            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0369a1' }}>
+              {formatRupiah(netProfit)}
             </span>
-            <div style={{ width: '76px', height: `${outHeight}%`, background: '#be123c', borderRadius: '8px 8px 0 0' }} />
-            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Pengeluaran</span>
+            <div style={{ width: '76px', height: `${profHeight}%`, background: '#0369a1', borderRadius: '8px 8px 0 0' }} />
+            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Akumulasi Untung</span>
           </div>
         </div>
       )}

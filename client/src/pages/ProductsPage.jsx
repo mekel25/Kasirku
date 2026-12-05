@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { formatRupiah } from '../utils/formatters';
+import { formatRupiah, formatThousandDots, parseRupiahNumber } from '../utils/formatters';
 
 export default function ProductsPage({
   periodLabel,
@@ -17,18 +17,31 @@ export default function ProductsPage({
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [confirmDeleteProdId, setConfirmDeleteProdId] = useState(null);
 
+  const liveUnitProfit = useMemo(() => {
+    const sell = parseRupiahNumber(prodForm.sellingPrice);
+    const cost = parseRupiahNumber(prodForm.costPrice);
+    return sell - cost;
+  }, [prodForm.sellingPrice, prodForm.costPrice]);
+
+  const hasTypedPrices = prodForm.sellingPrice !== '' || prodForm.costPrice !== '';
+
   const soldSummary = useMemo(() => {
     let topProduct = null;
     const totals = products.reduce(
       (acc, p) => {
         const qty = Number(p.sold_qty) || 0;
         const rev = Number(p.sold_revenue) || 0;
-        if (qty > 0 && (!topProduct || qty > Number(topProduct.sold_qty))) {
+        const profit = Number(p.sold_profit) || 0;
+        if (qty > 0 && (!topProduct || profit > Number(topProduct.sold_profit))) {
           topProduct = p;
         }
-        return { qty: acc.qty + qty, rev: acc.rev + rev };
+        return {
+          qty: acc.qty + qty,
+          rev: acc.rev + rev,
+          profit: acc.profit + profit,
+        };
       },
-      { qty: 0, rev: 0 }
+      { qty: 0, rev: 0, profit: 0 }
     );
     return { ...totals, topProduct };
   }, [products]);
@@ -52,10 +65,10 @@ export default function ProductsPage({
         <div className="panel-head">
           <div>
             <h2 id="form-menu-heading" className="panel-title">
-              {prodForm.editId ? 'Ubah Data Menu' : 'Tambah Menu Baru'}
+              {prodForm.editId ? 'Ubah Menu & HPP' : 'Tambah Menu & HPP Produk'}
             </h2>
             <p className="panel-desc">
-              Isi nama menu, kategori, dan harga jual satuan tanpa perlu menghitung stok gudang.
+              Masukkan harga modal (HPP) dan harga jual untuk menghitung keuntungan bersih per porsi secara otomatis.
             </p>
           </div>
           {prodForm.editId && (
@@ -144,61 +157,122 @@ export default function ProductsPage({
           </div>
 
           <div className="field-group">
+            <label htmlFor="prod-cost" className="field-label">
+              Harga Modal / HPP per Produk (Rp)
+            </label>
+            <input
+              id="prod-cost"
+              type="text"
+              inputMode="numeric"
+              value={prodForm.costPrice}
+              onChange={(e) =>
+                setProdForm((p) => ({
+                  ...p,
+                  costPrice: e.target.value === '0' ? '0' : formatThousandDots(e.target.value),
+                }))
+              }
+              className="input-control input-amount"
+              placeholder="Contoh: 9.000 (kosongkan jika 0)"
+            />
+          </div>
+
+          <div className="field-group">
             <label htmlFor="prod-price" className="field-label">
-              Harga Jual Satuan (Rp)
+              Harga Jual per Produk (Rp)
             </label>
             <input
               id="prod-price"
-              type="number"
+              type="text"
+              inputMode="numeric"
               required
-              min={1}
-              step="any"
               value={prodForm.sellingPrice}
-              onChange={(e) => setProdForm((p) => ({ ...p, sellingPrice: e.target.value }))}
+              onChange={(e) =>
+                setProdForm((p) => ({
+                  ...p,
+                  sellingPrice: formatThousandDots(e.target.value),
+                }))
+              }
               className="input-control input-amount"
-              placeholder="Contoh: 15000"
+              placeholder="Contoh: 15.000"
             />
           </div>
+
+          {hasTypedPrices && (
+            <div
+              className="ticket-total-box"
+              style={{
+                background: liveUnitProfit >= 0 ? 'var(--bg-tint)' : 'var(--rose-tint)',
+                borderColor: liveUnitProfit >= 0 ? 'var(--border-blue)' : 'var(--rose-border)',
+              }}
+            >
+              <div>
+                <span className="ticket-total-label" style={{ display: 'block' }}>
+                  Untung per Produk
+                </span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                  {liveUnitProfit >= 0
+                    ? 'Harga Jual dikurangi HPP'
+                    : 'Perhatian: HPP melebihi Harga Jual'}
+                </span>
+              </div>
+              <span
+                className="tabular-nums"
+                style={{
+                  fontSize: '1.25rem',
+                  fontWeight: 800,
+                  color: liveUnitProfit >= 0 ? 'var(--ink-cobalt)' : 'var(--rose-ink)',
+                }}
+              >
+                {formatRupiah(liveUnitProfit)}
+              </span>
+            </div>
+          )}
 
           <button type="submit" disabled={submittingProd} className="btn-primary">
             {submittingProd
               ? 'Menyimpan Menu...'
               : prodForm.editId
                 ? 'Simpan Perubahan Menu'
-                : 'Simpan ke Daftar Menu'}
+                : 'Simpan Menu & HPP'}
           </button>
         </form>
       </section>
 
       <div className="section-stack">
-        <section aria-label="Ringkasan penjualan menu" className="sales-pulse-grid">
+        <section aria-label="Ringkasan keuntungan produk" className="sales-pulse-grid">
           <div className="pulse-tile">
             <h2 className="metric-label">Total Porsi Terjual ({periodLabel})</h2>
             <p className="metric-amount metric-amount-in tabular-nums">{soldSummary.qty} Porsi</p>
-            <p className="metric-note">Akumulasi seluruh menu yang terjual lewat Kasir POS.</p>
+            <p className="metric-note tabular-nums">
+              Total nilai jual: {formatRupiah(soldSummary.rev)}
+            </p>
           </div>
 
           <div className="pulse-tile">
-            <h2 className="metric-label">Hasil Penjualan Menu ({periodLabel})</h2>
-            <p className="metric-amount metric-amount-in tabular-nums">
-              {formatRupiah(soldSummary.rev)}
+            <h2 className="metric-label">Akumulasi Keuntungan ({periodLabel})</h2>
+            <p
+              className={`metric-amount tabular-nums ${
+                soldSummary.profit >= 0 ? 'metric-amount-in' : 'metric-amount-out'
+              }`}
+            >
+              {formatRupiah(soldSummary.profit)}
             </p>
-            <p className="metric-note">Total omzet dari menu terdaftar pada periode ini.</p>
+            <p className="metric-note">Total (Harga Jual − HPP) seluruh produk terjual.</p>
           </div>
 
           <div className="pulse-tile pulse-tile-highlight">
-            <h2 className="focal-kicker">Menu Paling Laris ({periodLabel})</h2>
+            <h2 className="focal-kicker">Penyumbang Untung Tertinggi ({periodLabel})</h2>
             {soldSummary.topProduct ? (
               <>
-                <p style={{ margin: '6px 0 0', fontSize: '1.3rem', fontWeight: 800, color: '#ffffff' }}>
+                <p style={{ margin: '6px 0 0', fontSize: '1.28rem', fontWeight: 800, color: '#ffffff' }}>
                   {soldSummary.topProduct.name}
                 </p>
                 <p
                   className="tabular-nums"
                   style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#eff6ff' }}
                 >
-                  Terjual {soldSummary.topProduct.sold_qty}x •{' '}
-                  {formatRupiah(soldSummary.topProduct.sold_revenue)}
+                  Terjual {soldSummary.topProduct.sold_qty}x • Untung{' '}
+                  {formatRupiah(soldSummary.topProduct.sold_profit)}
                 </p>
               </>
             ) : (
@@ -207,7 +281,7 @@ export default function ProductsPage({
                   Belum ada penjualan menu
                 </p>
                 <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#eff6ff' }}>
-                  Data menu terlaris akan muncul otomatis setelah transaksi POS pertama.
+                  Data keuntungan produk akan muncul otomatis setelah transaksi di Kasir POS.
                 </p>
               </>
             )}
@@ -218,10 +292,10 @@ export default function ProductsPage({
           <div className="table-toolbar">
             <div>
               <h2 id="tabel-menu-heading" className="panel-title">
-                Daftar Produk &amp; Jumlah Terjual ({periodLabel})
+                Daftar Produk, HPP &amp; Keuntungan ({periodLabel})
               </h2>
               <p className="panel-desc">
-                Urutan produk beserta jumlah terjual dan omzet per menu.
+                Akumulasi keuntungan setiap produk dihitung dari (Harga Jual − HPP) dikali jumlah terjual.
               </p>
             </div>
           </div>
@@ -233,13 +307,19 @@ export default function ProductsPage({
                   <th scope="col">Nama Produk</th>
                   <th scope="col">Kategori</th>
                   <th scope="col" className="col-right">
+                    HPP / Produk
+                  </th>
+                  <th scope="col" className="col-right">
                     Harga Jual
+                  </th>
+                  <th scope="col" className="col-right">
+                    Untung / Produk
                   </th>
                   <th scope="col" className="col-center">
                     Terjual
                   </th>
                   <th scope="col" className="col-right">
-                    Total Omzet
+                    Akumulasi Untung
                   </th>
                   <th scope="col" className="col-center">
                     Aksi
@@ -249,18 +329,18 @@ export default function ProductsPage({
               <tbody>
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="empty-cell">
+                    <td colSpan={8} className="empty-cell">
                       <div className="empty-state-box">
                         <p className="empty-title">Daftar menu masih kosong</p>
                         <p className="empty-desc">
-                          Tambahkan nama makanan atau minuman beserta harga jualnya melalui formulir di samping.
+                          Tambahkan nama produk, HPP, dan harga jual melalui formulir di sebelah kiri.
                         </p>
                         <button
                           type="button"
                           onClick={() => document.getElementById('prod-name')?.focus()}
                           className="btn-secondary"
                         >
-                          Isi Nama Menu Pertama
+                          Isi Menu Pertama
                         </button>
                       </div>
                     </td>
@@ -268,12 +348,29 @@ export default function ProductsPage({
                 ) : (
                   products.map((p) => {
                     const isConfirming = confirmDeleteProdId === p.id;
+                    const unitProfit = Number(p.unit_profit ?? p.selling_price - p.cost_price);
+                    const totalProfit = Number(p.sold_profit) || 0;
                     return (
                       <tr key={p.id}>
                         <td style={{ fontWeight: 700 }}>{p.name}</td>
                         <td style={{ color: 'var(--ink-secondary)' }}>{p.category}</td>
+                        <td
+                          className="col-right tabular-nums"
+                          style={{ color: 'var(--ink-secondary)', fontWeight: 600 }}
+                        >
+                          {formatRupiah(p.cost_price)}
+                        </td>
                         <td className="col-right tabular-nums" style={{ fontWeight: 700 }}>
                           {formatRupiah(p.selling_price)}
+                        </td>
+                        <td
+                          className="col-right tabular-nums"
+                          style={{
+                            fontWeight: 700,
+                            color: unitProfit >= 0 ? 'var(--ink-cobalt-deep)' : 'var(--rose-ink)',
+                          }}
+                        >
+                          {formatRupiah(unitProfit)}
                         </td>
                         <td className="col-center tabular-nums">
                           <span
@@ -286,9 +383,12 @@ export default function ProductsPage({
                         </td>
                         <td
                           className="col-right tabular-nums"
-                          style={{ fontWeight: 800, color: 'var(--ink-cobalt)' }}
+                          style={{
+                            fontWeight: 800,
+                            color: totalProfit >= 0 ? 'var(--ink-cobalt)' : 'var(--rose-ink)',
+                          }}
                         >
-                          {formatRupiah(p.sold_revenue)}
+                          {formatRupiah(totalProfit)}
                         </td>
                         <td className="col-center" style={{ whiteSpace: 'nowrap' }}>
                           <div className="row-actions">
@@ -318,7 +418,13 @@ export default function ProductsPage({
                                       editId: p.id,
                                       name: p.name,
                                       category: p.category,
-                                      sellingPrice: String(p.selling_price),
+                                      costPrice:
+                                        Number(p.cost_price) > 0
+                                          ? formatThousandDots(Math.round(Number(p.cost_price)))
+                                          : '0',
+                                      sellingPrice: formatThousandDots(
+                                        Math.round(Number(p.selling_price))
+                                      ),
                                     });
                                     document
                                       .getElementById('form-menu-heading')

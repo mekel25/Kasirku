@@ -43,7 +43,7 @@ export default function AppHeader({
               onClick={() => onSelectNav('dashboard')}
               className={`nav-tab ${activeNav === 'dashboard' ? 'nav-tab-active' : ''}`}
             >
-              <span>Laporan Keuangan</span>
+              <span>Laporan Keuntungan</span>
             </button>
 
             <button
@@ -66,7 +66,7 @@ export default function AppHeader({
               onClick={() => onSelectNav('products')}
               className={`nav-tab ${activeNav === 'products' ? 'nav-tab-active' : ''}`}
             >
-              <span>Menu &amp; Terjual</span>
+              <span>Menu &amp; HPP</span>
             </button>
           </nav>
 

@@ -35,7 +35,7 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
               <p className="brand-name" style={{ fontSize: '1.25rem' }}>
                 KasirKu
               </p>
-              <p className="brand-cashier">Buku Kas &amp; Kasir Usaha Harian</p>
+              <p className="brand-cashier">Kasir POS &amp; Kalkulator Keuntungan Produk</p>
             </div>
           </div>
 
@@ -48,30 +48,30 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
               letterSpacing: '-0.02em',
             }}
           >
-            Catat pesanan pelanggan dan pantau untung bersih toko dalam satu layar.
+            Catat pesanan pelanggan dan pantau akumulasi keuntungan produk dalam satu layar.
           </h1>
           <p style={{ marginTop: '12px', fontSize: '0.96rem', color: '#eff6ff', maxWidth: '52ch' }}>
-            Dirancang khusus untuk pemilik kedai, warung, dan toko agar pencatatan kas harian tetap rapi di komputer maupun handphone.
+            Dirancang khusus untuk pemilik kedai, warung, dan toko agar rekap penjualan dan untung per produk selalu jelas di komputer maupun handphone.
           </p>
         </div>
 
         <ul className="auth-feature-list">
           <li className="auth-feature-item">
-            <p className="auth-feature-title">1. Kasir POS Cepat &amp; Struk Opsional</p>
+            <p className="auth-feature-title">1. HPP &amp; Untung Tiap Produk Otomatis</p>
+            <p className="auth-feature-desc">
+              Cukup isi HPP dan harga jual per menu, sistem langsung menghitung untung per porsi beserta akumulasinya.
+            </p>
+          </li>
+          <li className="auth-feature-item">
+            <p className="auth-feature-title">2. Kasir POS Cepat &amp; Struk Opsional</p>
             <p className="auth-feature-desc">
               Pilih menu, klik Pesanan Selesai, lalu tentukan apakah pelanggan perlu struk cetak atau langsung lanjut.
             </p>
           </li>
           <li className="auth-feature-item">
-            <p className="auth-feature-title">2. Laporan Harian, Bulanan, dan Tahunan</p>
+            <p className="auth-feature-title">3. Rekap Keuntungan Harian, Bulanan, dan Tahunan</p>
             <p className="auth-feature-desc">
-              Bandingkan uang masuk dan belanja usaha lewat grafik dua batang yang jelas beserta tabel rincian.
-            </p>
-          </li>
-          <li className="auth-feature-item">
-            <p className="auth-feature-title">3. Katalog Menu Tanpa Ribet Stok</p>
-            <p className="auth-feature-desc">
-              Cukup simpan nama menu, kategori, dan harga jual untuk langsung memantau jumlah porsi terjual.
+              Pantau perbandingan total harga jual dan akumulasi keuntungan bersih lewat grafik dua batang dan tabel pesanan.
             </p>
           </li>
         </ul>
@@ -85,7 +85,7 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
           <p style={{ margin: '0 0 18px', fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
             {authTab === 'login'
               ? 'Masukkan email dan kata sandi yang terdaftar untuk membuka kasir.'
-              : 'Buat akun baru untuk memisahkan pembukuan usaha Anda secara aman.'}
+              : 'Buat akun baru untuk mengelola katalog HPP dan penjualan usaha Anda.'}
           </p>
 
           <div className="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
@@ -221,7 +221,7 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
               </div>
 
               <button type="submit" disabled={authLoading} className="btn-primary" style={{ width: '100%' }}>
-                {authLoading ? 'Menyiapkan Buku Kas...' : 'Simpan & Buka Akun Usaha'}
+                {authLoading ? 'Menyiapkan Akun...' : 'Simpan & Buka Akun Usaha'}
               </button>
             </form>
           )}

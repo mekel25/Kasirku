@@ -4,34 +4,34 @@ const { authenticateToken } = require('../middleware/auth');
 const { isValidUuid, normalizeDateStr, buildSargablePeriodClause } = require('../utils/helpers');
 
 const router = express.Router();
-const MAX_AMOUNT = 999999999999;
 const MAX_POS_ITEMS = 100;
 
 router.use(authenticateToken);
 
 router.get('/', async (req, res) => {
   try {
-    const { period = 'monthly', date, type = 'all', search = '', page = '1', limit = '50' } = req.query;
+    const { period = 'monthly', date, search = '', page = '1', limit = '25' } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 25));
     const offset = (pageNum - 1) * limitNum;
 
     const data = await withUserContext(req.user.id, async (client) => {
       const params = [req.user.id];
       const conditions = [
         't.user_id = $1',
+        "t.type = 'income'",
+        'EXISTS (SELECT 1 FROM transaction_items ti_chk WHERE ti_chk.transaction_id = t.id AND ti_chk.user_id = $1)',
         buildSargablePeriodClause(period, date, params, 't.transaction_date'),
       ];
 
-      if (type === 'income' || type === 'expense') {
-        params.push(type);
-        conditions.push(`t.type = $${params.length}`);
-      }
-
       if (typeof search === 'string' && search.trim()) {
         params.push(`%${search.trim().slice(0, 100)}%`);
+        const sIdx = params.length;
         conditions.push(
-          `(t.category ILIKE $${params.length} OR t.description ILIKE $${params.length} OR t.payment_method ILIKE $${params.length})`
+          `(t.description ILIKE $${sIdx} OR EXISTS (
+            SELECT 1 FROM transaction_items ti_s
+            WHERE ti_s.transaction_id = t.id AND ti_s.user_id = $1 AND ti_s.product_name ILIKE $${sIdx}
+          ))`
         );
       }
 
@@ -45,27 +45,38 @@ router.get('/', async (req, res) => {
 
       const queryParams = [...params, limitNum, offset];
       const sql = `
-        SELECT t.id, t.type, t.category,
-               ROUND(t.amount, 2)::float8 AS amount,
-               t.payment_method, t.description,
+        SELECT t.id,
+               t.description,
                TO_CHAR(t.transaction_date, 'YYYY-MM-DD') AS transaction_date,
                t.created_at,
-               COALESCE(
-                 (SELECT json_agg(
-                    json_build_object(
-                      'id', ti.id,
-                      'productId', ti.product_id,
-                      'productName', ti.product_name,
-                      'qty', ti.qty,
-                      'unitPrice', ROUND(ti.unit_price, 2)::float8,
-                      'subtotal', ROUND(ti.subtotal, 2)::float8
-                    )
-                  )
-                  FROM transaction_items ti
-                  WHERE ti.transaction_id = t.id AND ti.user_id = $1),
-                 '[]'::json
-               ) AS items
+               COALESCE(agg.total_qty, 0)::int AS total_qty,
+               ROUND(COALESCE(agg.total_revenue, t.amount), 2)::float8 AS total_revenue,
+               ROUND(COALESCE(agg.total_cost, 0), 2)::float8 AS total_cost,
+               ROUND(COALESCE(agg.total_profit, 0), 2)::float8 AS total_profit,
+               COALESCE(agg.items, '[]'::json) AS items
         FROM transactions t
+        LEFT JOIN LATERAL (
+          SELECT
+            SUM(ti.qty)::int AS total_qty,
+            SUM(ti.subtotal) AS total_revenue,
+            SUM(COALESCE(p.cost_price, ti.cost_price, 0) * ti.qty) AS total_cost,
+            SUM(ti.subtotal - (COALESCE(p.cost_price, ti.cost_price, 0) * ti.qty)) AS total_profit,
+            json_agg(
+              json_build_object(
+                'id', ti.id,
+                'productId', ti.product_id,
+                'productName', ti.product_name,
+                'qty', ti.qty,
+                'costPrice', ROUND(COALESCE(p.cost_price, ti.cost_price, 0), 2)::float8,
+                'unitPrice', ROUND(ti.unit_price, 2)::float8,
+                'subtotal', ROUND(ti.subtotal, 2)::float8,
+                'profit', ROUND(ti.subtotal - (COALESCE(p.cost_price, ti.cost_price, 0) * ti.qty), 2)::float8
+              )
+            ) AS items
+          FROM transaction_items ti
+          LEFT JOIN products p ON p.id = ti.product_id AND p.user_id = $1
+          WHERE ti.transaction_id = t.id AND ti.user_id = $1
+        ) agg ON TRUE
         WHERE ${whereSql}
         ORDER BY t.transaction_date DESC, t.created_at DESC
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}
@@ -86,60 +97,7 @@ router.get('/', async (req, res) => {
     return res.json(data);
   } catch (err) {
     console.error('Get transactions error:', err.message);
-    return res.status(500).json({ error: 'Gagal mengambil daftar transaksi.' });
-  }
-});
-
-router.post('/', async (req, res) => {
-  try {
-    const {
-      type,
-      category,
-      amount,
-      paymentMethod = 'Tunai',
-      description = '',
-      transactionDate,
-    } = req.body || {};
-
-    if (!['income', 'expense'].includes(type)) {
-      return res.status(400).json({ error: 'Jenis transaksi tidak valid.' });
-    }
-    if (typeof category !== 'string' || !category.trim()) {
-      return res.status(400).json({ error: 'Kategori wajib diisi.' });
-    }
-    const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > MAX_AMOUNT) {
-      return res.status(400).json({ error: 'Nominal transaksi tidak valid.' });
-    }
-
-    const txDate = normalizeDateStr(transactionDate);
-    const safeMethod =
-      typeof paymentMethod === 'string' && paymentMethod.trim() ? paymentMethod.trim() : 'Tunai';
-    const safeDesc = typeof description === 'string' ? description.trim().slice(0, 500) : '';
-
-    const created = await withUserContext(req.user.id, async (client) => {
-      const result = await client.query(
-        `INSERT INTO transactions (user_id, type, category, amount, payment_method, description, transaction_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, type, category, ROUND(amount, 2)::float8 AS amount, payment_method, description,
-                   TO_CHAR(transaction_date, 'YYYY-MM-DD') AS transaction_date, created_at`,
-        [
-          req.user.id,
-          type,
-          category.trim().slice(0, 100),
-          numericAmount,
-          safeMethod.slice(0, 50),
-          safeDesc,
-          txDate,
-        ]
-      );
-      return result.rows[0];
-    });
-
-    return res.status(201).json({ transaction: created });
-  } catch (err) {
-    console.error('Create transaction error:', err.message);
-    return res.status(500).json({ error: 'Gagal menyimpan transaksi.' });
+    return res.status(500).json({ error: 'Gagal mengambil riwayat penjualan.' });
   }
 });
 
@@ -163,6 +121,7 @@ router.post('/pos-checkout', async (req, res) => {
 
     const checkoutResult = await withUserContext(req.user.id, async (client) => {
       let totalAmount = 0;
+      let totalCost = 0;
       const resolvedItems = [];
 
       for (const rawItem of items) {
@@ -192,8 +151,10 @@ router.post('/pos-checkout', async (req, res) => {
         const unitPrice = Number(prod.selling_price);
         const unitCost = Number(prod.cost_price) || 0;
         const subtotal = Number((unitPrice * qty).toFixed(2));
+        const itemCostTotal = Number((unitCost * qty).toFixed(2));
 
         totalAmount = Number((totalAmount + subtotal).toFixed(2));
+        totalCost = Number((totalCost + itemCostTotal).toFixed(2));
 
         resolvedItems.push({
           productId: prod.id,
@@ -202,6 +163,7 @@ router.post('/pos-checkout', async (req, res) => {
           costPrice: unitCost,
           unitPrice,
           subtotal,
+          profit: Number((subtotal - itemCostTotal).toFixed(2)),
         });
       }
 
@@ -240,19 +202,23 @@ router.post('/pos-checkout', async (req, res) => {
 
       const numCash = Number(cashReceived) || totalAmount;
       const changeAmount = Math.max(0, Number((numCash - totalAmount).toFixed(2)));
+      const totalProfit = Number((totalAmount - totalCost).toFixed(2));
 
       return {
         transaction: {
           ...saleTx,
+          totalCost,
+          totalProfit,
           items: resolvedItems,
         },
         receipt: {
           receiptNumber: saleTx.id.slice(0, 8).toUpperCase(),
           transactionDate: saleTx.transaction_date,
           createdAt: saleTx.created_at,
-          paymentMethod: saleTx.payment_method,
           items: resolvedItems,
           totalAmount,
+          totalCost,
+          totalProfit,
           cashReceived: numCash,
           changeAmount,
         },
@@ -266,69 +232,6 @@ router.post('/pos-checkout', async (req, res) => {
     }
     console.error('POS checkout error:', err.message);
     return res.status(500).json({ error: 'Gagal memproses transaksi kasir POS.' });
-  }
-});
-
-router.put('/:id', async (req, res) => {
-  try {
-    const { id } = req.params;
-    if (!isValidUuid(id)) {
-      return res.status(400).json({ error: 'Format ID transaksi tidak valid.' });
-    }
-
-    const {
-      type,
-      category,
-      amount,
-      paymentMethod = 'Tunai',
-      description = '',
-      transactionDate,
-    } = req.body || {};
-
-    if (!['income', 'expense'].includes(type)) {
-      return res.status(400).json({ error: 'Jenis transaksi tidak valid.' });
-    }
-    if (typeof category !== 'string' || !category.trim()) {
-      return res.status(400).json({ error: 'Kategori wajib diisi.' });
-    }
-    const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > MAX_AMOUNT) {
-      return res.status(400).json({ error: 'Nominal transaksi tidak valid.' });
-    }
-
-    const txDate = normalizeDateStr(transactionDate);
-    const safeMethod =
-      typeof paymentMethod === 'string' && paymentMethod.trim() ? paymentMethod.trim() : 'Tunai';
-    const safeDesc = typeof description === 'string' ? description.trim().slice(0, 500) : '';
-
-    const updated = await withUserContext(req.user.id, async (client) => {
-      const result = await client.query(
-        `UPDATE transactions
-         SET type = $1, category = $2, amount = $3, payment_method = $4, description = $5, transaction_date = $6
-         WHERE id = $7 AND user_id = $8
-         RETURNING id, type, category, ROUND(amount, 2)::float8 AS amount, payment_method, description,
-                   TO_CHAR(transaction_date, 'YYYY-MM-DD') AS transaction_date, updated_at`,
-        [
-          type,
-          category.trim().slice(0, 100),
-          numericAmount,
-          safeMethod.slice(0, 50),
-          safeDesc,
-          txDate,
-          id,
-          req.user.id,
-        ]
-      );
-      return result.rows[0];
-    });
-
-    if (!updated) {
-      return res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
-    }
-    return res.json({ transaction: updated });
-  } catch (err) {
-    console.error('Update transaction error:', err.message);
-    return res.status(500).json({ error: 'Gagal memperbarui transaksi.' });
   }
 });
 
@@ -350,10 +253,10 @@ router.delete('/:id', async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
     }
-    return res.json({ message: 'Transaksi berhasil dihapus.', id: deleted.id });
+    return res.json({ message: 'Riwayat penjualan berhasil dihapus.', id: deleted.id });
   } catch (err) {
     console.error('Delete transaction error:', err.message);
-    return res.status(500).json({ error: 'Gagal menghapus transaksi.' });
+    return res.status(500).json({ error: 'Gagal menghapus riwayat penjualan.' });
   }
 });
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { DEFAULT_CATEGORIES, PERIOD_LABELS } from './constants/catalog';
-import { getLocalToday } from './utils/formatters';
+import { getLocalToday, parseRupiahNumber } from './utils/formatters';
 import { apiRequest, downloadReportCsv } from './services/apiClient';
 import AppHeader from './components/AppHeader';
 import AppFooter from './components/AppFooter';
@@ -30,7 +30,6 @@ export default function App() {
 
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState('');
-  const [submittingTx, setSubmittingTx] = useState(false);
   const [submittingProd, setSubmittingProd] = useState(false);
   const [submittingPos, setSubmittingPos] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
@@ -49,27 +48,16 @@ export default function App() {
   }, []);
 
   const [summary, setSummary] = useState({
-    totalIncome: 0,
-    totalExpense: 0,
+    totalRevenue: 0,
+    totalCost: 0,
     netProfit: 0,
     profitMargin: 0,
     totalTransactions: 0,
-    series: [],
+    totalItemsSold: 0,
   });
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
-  const [txTypeFilter, setTxTypeFilter] = useState('all');
   const [txSearch, setTxSearch] = useState('');
-
-  const [txForm, setTxForm] = useState({
-    editId: '',
-    type: 'income',
-    amount: '',
-    category: '',
-    paymentMethod: 'Tunai',
-    transactionDate: getLocalToday(),
-    description: '',
-  });
 
   const [products, setProducts] = useState([]);
   const [customCategories, setCustomCategories] = useState(() => {
@@ -83,6 +71,7 @@ export default function App() {
     editId: '',
     name: '',
     category: 'Makanan',
+    costPrice: '',
     sellingPrice: '',
   });
 
@@ -140,14 +129,14 @@ export default function App() {
     async (pageNum = 1) => {
       if (!token) return;
       const data = await apiFetch(
-        `/api/transactions?period=${period}&date=${selectedDate}&type=${txTypeFilter}&page=${pageNum}&limit=25&search=${encodeURIComponent(
+        `/api/transactions?period=${period}&date=${selectedDate}&page=${pageNum}&limit=25&search=${encodeURIComponent(
           txSearch.trim()
         )}`
       );
       setTransactions(data.transactions || []);
       if (data.pagination) setPagination(data.pagination);
     },
-    [token, period, selectedDate, txTypeFilter, txSearch, apiFetch]
+    [token, period, selectedDate, txSearch, apiFetch]
   );
 
   const fetchProducts = useCallback(async () => {
@@ -163,7 +152,7 @@ export default function App() {
     try {
       await Promise.all([fetchSummary(), fetchTransactions(1), fetchProducts()]);
     } catch (err) {
-      setDataError(err.message || 'Gagal memuat data pembukuan.');
+      setDataError(err.message || 'Gagal memuat data keuntungan.');
     } finally {
       setDataLoading(false);
     }
@@ -181,7 +170,7 @@ export default function App() {
       fetchTransactions(1).catch((err) => setDataError(err.message));
     }, 250);
     return () => clearTimeout(t);
-  }, [token, txTypeFilter, txSearch, fetchTransactions]);
+  }, [token, txSearch, fetchTransactions]);
 
   const allCategories = useMemo(() => {
     const fromDb = products.map((p) => p.category).filter(Boolean);
@@ -226,7 +215,7 @@ export default function App() {
       setUser(data.user);
       localStorage.setItem('kasirku_token', data.token);
       localStorage.setItem('kasirku_user', JSON.stringify(data.user));
-      addToast(`Buku kas untuk ${data.user.businessName} siap digunakan.`);
+      addToast(`Akun kasir untuk ${data.user.businessName} siap digunakan.`);
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -234,57 +223,10 @@ export default function App() {
     }
   };
 
-  const resetTxForm = () => {
-    setTxForm({
-      editId: '',
-      type: 'income',
-      amount: '',
-      category: '',
-      paymentMethod: 'Tunai',
-      transactionDate: selectedDate,
-      description: '',
-    });
-  };
-
-  const handleTxSubmit = async (e) => {
-    e.preventDefault();
-    setSubmittingTx(true);
-    const payload = {
-      type: txForm.type,
-      amount: Number(txForm.amount),
-      category: txForm.category,
-      paymentMethod: txForm.paymentMethod || 'Tunai',
-      transactionDate: txForm.transactionDate,
-      description: txForm.description,
-    };
-
-    try {
-      if (txForm.editId) {
-        await apiFetch(`/api/transactions/${txForm.editId}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-        addToast('Catatan keuangan berhasil diperbarui.');
-      } else {
-        await apiFetch('/api/transactions', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        addToast('Catatan keuangan berhasil disimpan.');
-      }
-      resetTxForm();
-      await refreshAll();
-    } catch (err) {
-      addToast(err.message, 'error');
-    } finally {
-      setSubmittingTx(false);
-    }
-  };
-
   const handleDeleteTx = async (id) => {
     try {
       await apiFetch(`/api/transactions/${id}`, { method: 'DELETE' });
-      addToast('Catatan transaksi berhasil dihapus.');
+      addToast('Riwayat penjualan berhasil dihapus.');
       await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
@@ -312,17 +254,27 @@ export default function App() {
       editId: '',
       name: '',
       category: 'Makanan',
+      costPrice: '',
       sellingPrice: '',
     });
   };
 
   const handleProductSubmit = async (e) => {
     e.preventDefault();
+    const parsedSelling = parseRupiahNumber(prodForm.sellingPrice);
+    const parsedCost = parseRupiahNumber(prodForm.costPrice);
+
+    if (parsedSelling <= 0) {
+      addToast('Harga jual produk harus lebih besar dari Rp 0.', 'error');
+      return;
+    }
+
     setSubmittingProd(true);
     const payload = {
       name: prodForm.name,
       category: prodForm.category,
-      sellingPrice: Number(prodForm.sellingPrice),
+      costPrice: parsedCost,
+      sellingPrice: parsedSelling,
     };
     try {
       if (prodForm.editId) {
@@ -330,16 +282,16 @@ export default function App() {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        addToast('Data menu berhasil diperbarui.');
+        addToast('Data menu dan HPP berhasil diperbarui.');
       } else {
         await apiFetch('/api/products', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        addToast('Menu baru berhasil ditambahkan.');
+        addToast('Menu baru beserta HPP berhasil disimpan.');
       }
       resetProdForm();
-      await fetchProducts();
+      await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -351,7 +303,7 @@ export default function App() {
     try {
       await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
       addToast('Menu berhasil dihapus dari daftar.');
-      await fetchProducts();
+      await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -410,7 +362,7 @@ export default function App() {
       setCart([]);
       setPosNote('');
       setCompletedOrder(res.receipt);
-      addToast('Pesanan selesai dan tercatat di buku kas.');
+      addToast('Pesanan selesai dan keuntungan produk telah terakumulasi.');
       await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
@@ -428,7 +380,7 @@ export default function App() {
         token,
         onUnauthorized: handleLogout,
       });
-      addToast('Laporan CSV berhasil diunduh.');
+      addToast('Laporan keuntungan CSV berhasil diunduh.');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -451,17 +403,17 @@ export default function App() {
   const periodLabel = PERIOD_LABELS[period] || 'Bulanan';
   const pageTitle =
     activeNav === 'dashboard'
-      ? 'Laporan Keuangan & Buku Kas'
+      ? 'Laporan Akumulasi Keuntungan'
       : activeNav === 'pos'
         ? 'Kasir Pelayanan Pelanggan (POS)'
-        : 'Katalog Harga Menu & Rekap Terjual';
+        : 'Katalog Menu, HPP & Keuntungan Produk';
 
   const pageSubtitle =
     activeNav === 'dashboard'
-      ? `Menampilkan rekap periode ${periodLabel} (${selectedDate}) untuk ${user.businessName}.`
+      ? `Rekap keuntungan bersih dari selisih Harga Jual dan HPP periode ${periodLabel} (${selectedDate}).`
       : activeNav === 'pos'
-        ? 'Ketuk menu di sebelah kiri untuk menghitung pesanan pelanggan secara langsung.'
-        : `Kelola daftar harga menu dan pantau porsi terjual periode ${periodLabel}.`;
+        ? 'Ketuk menu di sebelah kiri untuk mencatat pesanan pelanggan secara langsung.'
+        : `Atur HPP serta harga jual tiap menu dan pantau akumulasi keuntungan periode ${periodLabel}.`;
 
   return (
     <div className="app-shell">
@@ -492,7 +444,7 @@ export default function App() {
         <div className="section-stack">
           {dataLoading && (
             <div className="state-banner state-banner-loading" role="status" aria-live="polite">
-              <span>Memuat data pembukuan periode {periodLabel}...</span>
+              <span>Memuat data penjualan dan keuntungan periode {periodLabel}...</span>
             </div>
           )}
 
@@ -512,17 +464,11 @@ export default function App() {
               summary={summary}
               transactions={transactions}
               pagination={pagination}
-              txTypeFilter={txTypeFilter}
-              setTxTypeFilter={setTxTypeFilter}
               txSearch={txSearch}
               setTxSearch={setTxSearch}
-              txForm={txForm}
-              setTxForm={setTxForm}
-              onResetTxForm={resetTxForm}
-              onSubmitTx={handleTxSubmit}
-              submittingTx={submittingTx}
               onDeleteTx={handleDeleteTx}
               onChangePage={fetchTransactions}
+              onNavigate={setActiveNav}
             />
           )}
 

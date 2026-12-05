@@ -21,7 +21,7 @@ export default function AppFooter({
       <footer className="app-footer no-print">
         <div className="fluid-container app-footer-inner">
           <span>
-            <strong>{businessName}</strong> • Pembukuan periode {periodLabel} ({selectedDate})
+            <strong>{businessName}</strong> • Rekap keuntungan periode {periodLabel} ({selectedDate})
           </span>
           <button
             type="button"
@@ -62,7 +62,7 @@ export default function AppFooter({
             onClick={() => selectMobileTab('dashboard')}
             className={`mobile-nav-btn ${activeNav === 'dashboard' ? 'mobile-nav-btn-active' : ''}`}
           >
-            <span>Laporan</span>
+            <span>Keuntungan</span>
           </button>
 
           <button
@@ -81,7 +81,7 @@ export default function AppFooter({
             onClick={() => selectMobileTab('products')}
             className={`mobile-nav-btn ${activeNav === 'products' ? 'mobile-nav-btn-active' : ''}`}
           >
-            <span>Menu</span>
+            <span>Menu &amp; HPP</span>
           </button>
         </div>
       </nav>

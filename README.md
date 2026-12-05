@@ -1,6 +1,6 @@
 # KasirKu: Sistem Kasir POS & Pencatatan Keuangan Full-Stack
 
-Aplikasi web *full-stack* berbasis **React 19 + Vite**, **Express.js**, dan **PostgreSQL** untuk **Kasir Point of Sale (POS)**, **Manajemen Katalog Menu & Rekap Terjual**, serta **Buku Kas Pemasukan & Pengeluaran** (Harian, Bulanan, Tahunan) dengan isolasi data berlapis antar-akun usaha.
+Aplikasi web *full-stack* berbasis **React 19 + Vite**, **Express.js**, dan **PostgreSQL** untuk **Kasir Point of Sale (POS)**, **Manajemen Katalog Menu & HPP Produk**, serta **Laporan Akumulasi Keuntungan Produk** (Harian, Bulanan, Tahunan) dengan isolasi data berlapis antar-akun usaha.
 
 ---
 
@@ -15,13 +15,14 @@ Aplikasi web *full-stack* berbasis **React 19 + Vite**, **Express.js**, dan **Po
 - Pilih menu berdasarkan kategori atau pencarian instan ke dalam **Nota Pesanan Pelanggan**.
 - Simpan pesanan terlebih dahulu lewat tombol **Pesanan Selesai**, kemudian pilih secara terpisah antara **Cetak Struk** (pratinjau struk 58mm/80mm) atau **Tidak Perlu Cetak (Selesai)**.
 
-### 3. Laporan Keuangan & Grafik Perbandingan
-- Menampilkan **Untung Bersih**, proporsi arus kas, **Uang Masuk**, **Uang Keluar**, serta grafik perbandingan 2 batang besar (Chart.js) dan tabel riwayat transaksi yang bersih.
+### 3. Laporan Akumulasi Keuntungan & Grafik Perbandingan
+- Menghitung **Akumulasi Keuntungan Bersih** murni dari selisih **Harga Jual per produk dikurangi HPP per produk** dikali jumlah porsi terjual, tanpa pencatatan uang masuk dan uang keluar terpisah.
+- Menampilkan **Akumulasi Keuntungan**, **Total Harga Jual (Omzet)**, **Total Modal HPP**, grafik perbandingan 2 batang besar (Chart.js), dan tabel riwayat keuntungan setiap pesanan POS.
 - Mendukung filter periode **Harian**, **Bulanan**, dan **Tahunan** menggunakan klausa rentang tanggal *SARGable* yang ramah indeks B-Tree PostgreSQL, lengkap dengan unduhan CSV.
 
-### 4. Katalog Menu & Rekap Porsi Terjual
-- Cukup isi **Nama Menu**, **Kategori** (`Makanan`, `Minuman`, `Jajanan`, atau kategori baru kustom), dan **Harga Jual Satuan (Rp)** tanpa kerumitan stok gudang.
-- Menghitung otomatis total porsi terjual, hasil penjualan per menu, serta menyoroti **Menu Paling Laris** sesuai periode aktif.
+### 4. Katalog Menu, HPP & Keuntungan Tiap Produk
+- Isi **Nama Menu**, **Kategori** (`Makanan`, `Minuman`, `Jajanan`, atau kategori baru kustom), **Harga Modal / HPP per Produk (Rp)**, dan **Harga Jual per Produk (Rp)** dengan pratinjau untung per porsi secara langsung.
+- Menghitung otomatis untung per produk (`Harga Jual - HPP`), total porsi terjual, akumulasi keuntungan per menu, serta menyoroti **Penyumbang Untung Tertinggi** sesuai periode aktif.
 
 ---
 

@@ -94,7 +94,7 @@ export default function PosPage({
               </p>
               {products.length === 0 ? (
                 <button type="button" onClick={onGoToProducts} className="btn-primary">
-                  Buka Menu &amp; Terjual
+                  Buka Menu &amp; HPP
                 </button>
               ) : (
                 <button

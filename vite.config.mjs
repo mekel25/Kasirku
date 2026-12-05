@@ -6,6 +6,7 @@ const rootDir = import.meta.dirname;
 
 export default defineConfig({
   root: path.resolve(rootDir, 'client'),
+  base: './',
   plugins: [react()],
   build: {
     outDir: path.resolve(rootDir, 'public'),
