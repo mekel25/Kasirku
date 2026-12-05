@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import KasirKuLogo from '../components/KasirKuLogo';
 
 export default function AuthPage({ authError, setAuthError, authLoading, onLogin, onRegister }) {
   const [authTab, setAuthTab] = useState('login');
@@ -27,16 +28,8 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
     <main id="konten-utama" className="auth-shell">
       <section className="auth-brand-pane">
         <div>
-          <div className="brand-cluster" style={{ marginBottom: '24px' }}>
-            <span className="store-monogram" aria-hidden="true">
-              KK
-            </span>
-            <div>
-              <p className="brand-name" style={{ fontSize: '1.25rem' }}>
-                KasirKu
-              </p>
-              <p className="brand-cashier">Kasir POS &amp; Kalkulator Keuntungan Produk</p>
-            </div>
+          <div style={{ marginBottom: '26px' }}>
+            <KasirKuLogo size="lg" />
           </div>
 
           <h1

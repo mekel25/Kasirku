@@ -32,12 +32,17 @@ Aplikasi web *full-stack* berbasis **React 19 + Vite**, **Express.js**, dan **Po
 sistem-kasir-fullstack/
 ├── client/                         # Kode sumber Frontend (React 19 + Vite)
 │   ├── index.html                  # Template HTML utama
+│   ├── public/
+│   │   └── favicon.svg             # Favicon ikon struk mengalir KasirKu
 │   └── src/
 │       ├── components/             # Komponen UI reusable
-│       │   ├── AppHeader.jsx       # Masthead navigasi & bilah periode/tanggal
+│       │   ├── AppHeader.jsx       # Header utama dengan logo KasirKu & info toko
+│       │   ├── AppSidebar.jsx      # Sidebar kiri (collapsible) & laci menu mobile
+│       │   ├── CommandStrip.jsx    # Judul halaman & kontrol periode/tanggal/CSV
 │       │   ├── AppFooter.jsx       # Footer, navigasi bawah HP, & bar nota cepat
 │       │   ├── Icons.jsx           # Simbol SVG fungsional aksesibel
 │       │   ├── InteractiveBarChart.jsx # Grafik perbandingan 2 batang Chart.js
+│       │   ├── KasirKuLogo.jsx     # Logo SVG struk mengalir & wordmark KasirKu
 │       │   ├── ReceiptModal.jsx    # Dialog pratinjau & cetak struk kasir
 │       │   └── ToastContainer.jsx  # Notifikasi status & galat
 │       ├── constants/
@@ -77,6 +82,7 @@ sistem-kasir-fullstack/
 │   ├── initDb.js                   # Skrip inisialisasi skema database
 │   └── server.js                   # Konfigurasi aplikasi & server Express.js
 ├── .env.example                    # Contoh variabel konfigurasi environment
+├── DESIGN.md                       # Spesifikasi identitas visual, logo, & palet
 ├── docker-compose.yml              # Konfigurasi PostgreSQL lokal via Docker
 ├── vite.config.mjs                 # Konfigurasi bundler Vite
 └── package.json

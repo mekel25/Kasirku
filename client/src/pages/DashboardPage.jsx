@@ -119,10 +119,10 @@ export default function DashboardPage({
           <div className="panel-head">
             <div>
               <h2 id="chart-untung-heading" className="panel-title">
-                Grafik Total Penjualan vs Akumulasi Keuntungan ({periodLabel})
+                Seberapa besar penjualan menjadi keuntungan bersih? ({periodLabel})
               </h2>
               <p className="panel-desc">
-                Keuntungan dihitung otomatis dari selisih Harga Jual per produk dikurangi HPP per produk.
+                Perbandingan langsung antara total nilai jual produk dan akumulasi keuntungan setelah dikurangi HPP.
               </p>
             </div>
           </div>

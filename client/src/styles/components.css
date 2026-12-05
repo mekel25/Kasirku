@@ -948,7 +948,7 @@
   overflow: hidden;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1160px) {
   .ticket-slip-sticky {
     position: sticky;
     top: 88px;

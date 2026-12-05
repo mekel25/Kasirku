@@ -36,3 +36,40 @@ export function DownloadGlyph() {
     </svg>
   );
 }
+
+export function ProfitChartGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="3" y="9" width="5" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.9" />
+      <rect x="11" y="4" width="6" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.9" />
+    </svg>
+  );
+}
+
+export function PosTicketGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M4 3.5h12v13l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4v-13z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M7 7.5h6M7 10.5h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function MenuTagGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 10.2V4.5h5.7l7.3 7.3-5.7 5.7-7.3-7.3z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="7" cy="7" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}

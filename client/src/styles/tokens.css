@@ -86,7 +86,8 @@ textarea:disabled,
 }
 
 .masthead :focus-visible,
-.auth-brand-pane :focus-visible {
+.auth-brand-pane :focus-visible,
+.sidebar-nav-item-active:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 2px;
 }
@@ -126,6 +127,9 @@ textarea:disabled,
 
 @media (prefers-reduced-motion: no-preference) {
   .nav-tab,
+  .sidebar-nav-item,
+  .btn-collapse-rail,
+  .btn-mobile-menu,
   .segmented-btn,
   .type-option-btn,
   .quick-chip-btn,

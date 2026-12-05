@@ -80,8 +80,22 @@ app.use((err, _req, res, next) => {
 });
 
 if (require.main === module) {
-  app.listen(env.port, () => {
+  const server = app.listen(env.port, () => {
     console.log(`Server KasirKu berjalan di http://localhost:${env.port}`);
+  });
+
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      console.error(
+        `Port ${env.port} sedang digunakan oleh proses lain (kemungkinan server KasirKu sudah menyala di terminal lain).`
+      );
+      console.error(
+        `Langsung buka http://localhost:${env.port} di browser, atau matikan terminal lama sebelum menjalankan npm start lagi.`
+      );
+      process.exit(1);
+    }
+    console.error('Gagal menjalankan server:', err.message);
+    process.exit(1);
   });
 }
 

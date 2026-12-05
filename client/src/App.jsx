@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { DEFAULT_CATEGORIES, PERIOD_LABELS } from './constants/catalog';
 import { getLocalToday, parseRupiahNumber } from './utils/formatters';
 import { apiRequest, downloadReportCsv } from './services/apiClient';
 import AppHeader from './components/AppHeader';
+import AppSidebar from './components/AppSidebar';
+import CommandStrip from './components/CommandStrip';
 import AppFooter from './components/AppFooter';
 import ToastContainer from './components/ToastContainer';
 import ReceiptModal from './components/ReceiptModal';
@@ -24,6 +26,9 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
 
   const [activeNav, setActiveNav] = useState('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuTriggerRef = useRef(null);
   const [period, setPeriod] = useState('monthly');
   const [selectedDate, setSelectedDate] = useState(getLocalToday);
   const [clock, setClock] = useState({ dateStr: '', timeStr: '' });
@@ -388,6 +393,13 @@ export default function App() {
     }
   };
 
+  const handleCloseMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false);
+    setTimeout(() => {
+      menuTriggerRef.current?.focus();
+    }, 0);
+  }, []);
+
   if (!token || !user) {
     return (
       <AuthPage
@@ -425,104 +437,124 @@ export default function App() {
 
       <AppHeader
         user={user}
-        activeNav={activeNav}
-        onSelectNav={setActiveNav}
-        cartCount={cartCount}
         clock={clock}
         onLogout={handleLogout}
-        pageTitle={pageTitle}
-        pageSubtitle={pageSubtitle}
-        period={period}
-        onChangePeriod={setPeriod}
-        selectedDate={selectedDate}
-        onChangeDate={setSelectedDate}
-        exportingCsv={exportingCsv}
-        onExportCsv={handleExportCsv}
+        mobileMenuOpen={mobileMenuOpen}
+        onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+        menuTriggerRef={menuTriggerRef}
       />
 
-      <main id="konten-utama" className="workspace-main fluid-container no-print">
-        <div className="section-stack">
-          {dataLoading && (
-            <div className="state-banner state-banner-loading" role="status" aria-live="polite">
-              <span>Memuat data penjualan dan keuntungan periode {periodLabel}...</span>
+      <div className={`body-shell-grid ${sidebarCollapsed ? 'body-shell-collapsed' : ''}`}>
+        <AppSidebar
+          user={user}
+          activeNav={activeNav}
+          onSelectNav={setActiveNav}
+          cartCount={cartCount}
+          periodLabel={periodLabel}
+          selectedDate={selectedDate}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+          mobileMenuOpen={mobileMenuOpen}
+          onCloseMobileMenu={handleCloseMobileMenu}
+        />
+
+        <div className="workspace-column">
+          <CommandStrip
+            pageTitle={pageTitle}
+            pageSubtitle={pageSubtitle}
+            period={period}
+            onChangePeriod={setPeriod}
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
+            exportingCsv={exportingCsv}
+            onExportCsv={handleExportCsv}
+          />
+
+          <main id="konten-utama" className="workspace-main no-print">
+            <div className="section-stack">
+              {dataLoading && (
+                <div className="state-banner state-banner-loading" role="status" aria-live="polite">
+                  <span>Memuat data penjualan dan keuntungan periode {periodLabel}...</span>
+                </div>
+              )}
+
+              {dataError && (
+                <div className="state-banner state-banner-error" role="alert">
+                  <span>Kendala memuat data: {dataError}</span>
+                  <button type="button" onClick={refreshAll} className="btn-secondary">
+                    Muat Ulang Data
+                  </button>
+                </div>
+              )}
+
+              {activeNav === 'dashboard' && (
+                <DashboardPage
+                  periodLabel={periodLabel}
+                  selectedDate={selectedDate}
+                  summary={summary}
+                  transactions={transactions}
+                  pagination={pagination}
+                  txSearch={txSearch}
+                  setTxSearch={setTxSearch}
+                  onDeleteTx={handleDeleteTx}
+                  onChangePage={fetchTransactions}
+                  onNavigate={setActiveNav}
+                />
+              )}
+
+              {activeNav === 'pos' && (
+                <PosPage
+                  products={products}
+                  allCategories={allCategories}
+                  cart={cart}
+                  cartCount={cartCount}
+                  cartTotal={cartTotal}
+                  onAddToCart={addToCart}
+                  onUpdateCartQty={updateCartQty}
+                  onClearCart={() => setCart([])}
+                  posNote={posNote}
+                  setPosNote={setPosNote}
+                  onSubmitPosCheckout={handlePosCheckout}
+                  submittingPos={submittingPos}
+                  completedOrder={completedOrder}
+                  onOpenReceipt={(order) => {
+                    setReceiptModal(order);
+                    setCompletedOrder(null);
+                  }}
+                  onDismissCompletedOrder={() => setCompletedOrder(null)}
+                  onGoToProducts={() => setActiveNav('products')}
+                />
+              )}
+
+              {activeNav === 'products' && (
+                <ProductsPage
+                  periodLabel={periodLabel}
+                  products={products}
+                  allCategories={allCategories}
+                  prodForm={prodForm}
+                  setProdForm={setProdForm}
+                  onResetProdForm={resetProdForm}
+                  onSubmitProduct={handleProductSubmit}
+                  submittingProd={submittingProd}
+                  onAddCustomCategory={handleAddCustomCategory}
+                  onDeleteProduct={handleDeleteProduct}
+                />
+              )}
             </div>
-          )}
+          </main>
 
-          {dataError && (
-            <div className="state-banner state-banner-error" role="alert">
-              <span>Kendala memuat data: {dataError}</span>
-              <button type="button" onClick={refreshAll} className="btn-secondary">
-                Muat Ulang Data
-              </button>
-            </div>
-          )}
-
-          {activeNav === 'dashboard' && (
-            <DashboardPage
-              periodLabel={periodLabel}
-              selectedDate={selectedDate}
-              summary={summary}
-              transactions={transactions}
-              pagination={pagination}
-              txSearch={txSearch}
-              setTxSearch={setTxSearch}
-              onDeleteTx={handleDeleteTx}
-              onChangePage={fetchTransactions}
-              onNavigate={setActiveNav}
-            />
-          )}
-
-          {activeNav === 'pos' && (
-            <PosPage
-              products={products}
-              allCategories={allCategories}
-              cart={cart}
-              cartCount={cartCount}
-              cartTotal={cartTotal}
-              onAddToCart={addToCart}
-              onUpdateCartQty={updateCartQty}
-              onClearCart={() => setCart([])}
-              posNote={posNote}
-              setPosNote={setPosNote}
-              onSubmitPosCheckout={handlePosCheckout}
-              submittingPos={submittingPos}
-              completedOrder={completedOrder}
-              onOpenReceipt={(order) => {
-                setReceiptModal(order);
-                setCompletedOrder(null);
-              }}
-              onDismissCompletedOrder={() => setCompletedOrder(null)}
-              onGoToProducts={() => setActiveNav('products')}
-            />
-          )}
-
-          {activeNav === 'products' && (
-            <ProductsPage
-              periodLabel={periodLabel}
-              products={products}
-              allCategories={allCategories}
-              prodForm={prodForm}
-              setProdForm={setProdForm}
-              onResetProdForm={resetProdForm}
-              onSubmitProduct={handleProductSubmit}
-              submittingProd={submittingProd}
-              onAddCustomCategory={handleAddCustomCategory}
-              onDeleteProduct={handleDeleteProduct}
-            />
-          )}
+          <AppFooter
+            businessName={user.businessName}
+            periodLabel={periodLabel}
+            selectedDate={selectedDate}
+            activeNav={activeNav}
+            onSelectNav={setActiveNav}
+            cartCount={cartCount}
+            cartTotal={cartTotal}
+            completedOrder={completedOrder}
+          />
         </div>
-      </main>
-
-      <AppFooter
-        businessName={user.businessName}
-        periodLabel={periodLabel}
-        selectedDate={selectedDate}
-        activeNav={activeNav}
-        onSelectNav={setActiveNav}
-        cartCount={cartCount}
-        cartTotal={cartTotal}
-        completedOrder={completedOrder}
-      />
+      </div>
 
       <ReceiptModal
         receipt={receiptModal}
