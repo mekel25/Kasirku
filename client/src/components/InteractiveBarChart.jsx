@@ -33,8 +33,7 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const profitVal = Number(netProfit) || 0;
-    const profitColor = profitVal >= 0 ? '#0369a1' : '#be123c';
-    const profitHover = profitVal >= 0 ? '#0f3a8a' : '#9f1239';
+    const isPositive = profitVal >= 0;
 
     chartInstanceRef.current = new window.Chart(ctx, {
       type: 'bar',
@@ -44,20 +43,22 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
           {
             label: 'Total Harga Jual (Penjualan)',
             data: [Number(totalRevenue) || 0],
-            backgroundColor: '#1d4ed8',
-            hoverBackgroundColor: '#1e40af',
-            borderRadius: 8,
-            barPercentage: 0.56,
-            categoryPercentage: 0.62,
+            backgroundColor: '#be185d',
+            hoverBackgroundColor: '#881337',
+            borderRadius: 20,
+            barPercentage: 0.52,
+            categoryPercentage: 0.58,
           },
           {
             label: 'Akumulasi Keuntungan (Harga Jual - HPP)',
             data: [profitVal],
-            backgroundColor: profitColor,
-            hoverBackgroundColor: profitHover,
-            borderRadius: 8,
-            barPercentage: 0.56,
-            categoryPercentage: 0.62,
+            backgroundColor: isPositive ? '#fbbf24' : '#b91c1c',
+            borderColor: isPositive ? '#b45309' : '#991b1b',
+            borderWidth: 2,
+            hoverBackgroundColor: isPositive ? '#f59e0b' : '#991b1b',
+            borderRadius: 20,
+            barPercentage: 0.52,
+            categoryPercentage: 0.58,
           },
         ],
       },
@@ -68,7 +69,7 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#0b192c',
+            backgroundColor: '#1c1017',
             padding: 12,
             titleFont: { family: 'Plus Jakarta Sans', size: 13, weight: '700' },
             bodyFont: { family: 'Plus Jakarta Sans', size: 13, weight: '700' },
@@ -80,9 +81,9 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
         scales: {
           y: {
             beginAtZero: true,
-            grid: { color: '#dbeafe' },
+            grid: { color: '#f3d6e2' },
             ticks: {
-              color: '#334155',
+              color: '#4a333d',
               font: { family: 'Plus Jakarta Sans', size: 12, weight: '600' },
               callback: (value) => formatRupiah(value),
             },
@@ -90,7 +91,7 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
           x: {
             grid: { display: false },
             ticks: {
-              color: '#0b192c',
+              color: '#1c1017',
               font: { family: 'Plus Jakarta Sans', size: 13, weight: '800' },
             },
           },
@@ -106,8 +107,8 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
   }, [chartReady, totalRevenue, netProfit, periodLabel]);
 
   const maxVal = Math.max(Number(totalRevenue) || 0, Math.abs(Number(netProfit) || 0), 1);
-  const revHeight = Math.max(8, Math.round(((Number(totalRevenue) || 0) / maxVal) * 100));
-  const profHeight = Math.max(8, Math.round((Math.abs(Number(netProfit) || 0) / maxVal) * 100));
+  const revHeight = Math.max(10, Math.round(((Number(totalRevenue) || 0) / maxVal) * 100));
+  const profHeight = Math.max(10, Math.round((Math.abs(Number(netProfit) || 0) / maxVal) * 100));
 
   return (
     <div
@@ -119,11 +120,11 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
       ) : (
         <div
           style={{
-            height: '290px',
+            height: '270px',
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
-            gap: '32px',
+            gap: '34px',
             padding: '20px 16px 8px',
           }}
         >
@@ -137,10 +138,10 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
               justifyContent: 'flex-end',
             }}
           >
-            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#1d4ed8' }}>
+            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#9d174d' }}>
               {formatRupiah(totalRevenue)}
             </span>
-            <div style={{ width: '76px', height: `${revHeight}%`, background: '#1d4ed8', borderRadius: '8px 8px 0 0' }} />
+            <div style={{ width: '74px', height: `${revHeight}%`, background: '#be185d', borderRadius: '20px' }} />
             <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Total Harga Jual</span>
           </div>
           <div
@@ -153,10 +154,18 @@ export default function InteractiveBarChart({ totalRevenue, netProfit, periodLab
               justifyContent: 'flex-end',
             }}
           >
-            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0369a1' }}>
+            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#b45309' }}>
               {formatRupiah(netProfit)}
             </span>
-            <div style={{ width: '76px', height: `${profHeight}%`, background: '#0369a1', borderRadius: '8px 8px 0 0' }} />
+            <div
+              style={{
+                width: '74px',
+                height: `${profHeight}%`,
+                background: '#fbbf24',
+                border: '2px solid #b45309',
+                borderRadius: '20px',
+              }}
+            />
             <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Akumulasi Untung</span>
           </div>
         </div>

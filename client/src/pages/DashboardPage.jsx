@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { formatRupiah } from '../utils/formatters';
-import { SearchGlyph } from '../components/Icons';
+import { ArrowUpRightGlyph, SearchGlyph } from '../components/Icons';
 import InteractiveBarChart from '../components/InteractiveBarChart';
 
 export default function DashboardPage({
   periodLabel,
-  selectedDate,
   summary,
+  products,
   transactions,
   pagination,
   txSearch,
@@ -17,12 +17,21 @@ export default function DashboardPage({
 }) {
   const [confirmDeleteTxId, setConfirmDeleteTxId] = useState(null);
 
-  const profitBarPct = useMemo(() => {
-    const rev = Math.max(0, Number(summary.totalRevenue) || 0);
-    const prof = Math.max(0, Number(summary.netProfit) || 0);
-    if (rev === 0) return 0;
-    return Math.min(100, Math.max(4, Math.round((prof / rev) * 100)));
-  }, [summary.totalRevenue, summary.netProfit]);
+  const topProfitProduct = useMemo(() => {
+    let best = null;
+    for (const p of products) {
+      const qty = Number(p.sold_qty) || 0;
+      const prof = Number(p.sold_profit) || 0;
+      if (qty > 0 && (!best || prof > Number(best.sold_profit))) {
+        best = p;
+      }
+    }
+    return best;
+  }, [products]);
+
+  const scrollToTable = () => {
+    document.getElementById('riwayat-penjualan-panel')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const handleConfirmDelete = async (id) => {
     await onDeleteTx(id);
@@ -31,127 +40,202 @@ export default function DashboardPage({
 
   return (
     <div className="section-stack view-reveal">
-      <section aria-label="Ringkasan akumulasi keuntungan" className="ledger-hero-grid">
-        <div className="focal-profit-card">
-          <div className="focal-top-row">
-            <div>
-              <h2 className="focal-kicker">Akumulasi Keuntungan ({periodLabel})</h2>
-              <p className="focal-value tabular-nums">{formatRupiah(summary.netProfit)}</p>
-            </div>
-            <span
-              className={`focal-status-pill ${
-                summary.netProfit >= 0 ? 'focal-status-positive' : 'focal-status-negative'
-              }`}
+      <section aria-label="Ringkasan akumulasi keuntungan" className="fernly-kpi-grid">
+        <div className="kpi-card-spotlight">
+          <div className="kpi-card-head">
+            <h2 className="kpi-title-light">Akumulasi Keuntungan</h2>
+            <button
+              type="button"
+              aria-label="Lihat tabel riwayat keuntungan"
+              onClick={scrollToTable}
+              className="kpi-corner-btn kpi-corner-btn-solid"
             >
-              {summary.netProfit >= 0 ? 'Harga Jual > HPP' : 'HPP Melebihi Harga Jual'}
-            </span>
+              <ArrowUpRightGlyph />
+            </button>
           </div>
 
-          <div className="cashflow-meter-box">
-            <div className="cashflow-meter-labels tabular-nums">
-              <span>Margin Keuntungan: {summary.profitMargin}%</span>
-              <span>Terjual: {summary.totalItemsSold} porsi</span>
-            </div>
-            <div className="cashflow-meter-track" aria-hidden="true">
-              <div className="cashflow-meter-fill-in" style={{ width: `${profitBarPct}%` }} />
-            </div>
-          </div>
+          <p className="kpi-big-num-light tabular-nums">{formatRupiah(summary.netProfit)}</p>
 
-          <div className="focal-meta-strip tabular-nums">
-            <span>
-              Pesanan Selesai: <strong>{summary.totalTransactions} transaksi POS</strong>
-            </span>
-            <span>
-              Tanggal Acuan: <strong>{selectedDate}</strong>
-            </span>
+          <div className="kpi-foot-row tabular-nums">
+            <span className="kpi-delta-chip-gold">{summary.profitMargin}%</span>
+            <span className="kpi-foot-text-light">Margin bersih ({periodLabel})</span>
           </div>
         </div>
 
-        <div className="metric-panel">
-          <div>
-            <div className="metric-header">
-              <h2 className="metric-label">Total Harga Jual (Omzet)</h2>
-              <span className="metric-tag metric-tag-in">Penjualan</span>
-            </div>
-            <p className="metric-amount metric-amount-in tabular-nums">
-              {formatRupiah(summary.totalRevenue)}
-            </p>
-            <p className="metric-note">
-              Total nilai jual seluruh menu yang dibeli pelanggan pada periode {periodLabel}.
-            </p>
+        <div className="kpi-card-clean">
+          <div className="kpi-card-head">
+            <h2 className="kpi-title-dark">Total Harga Jual</h2>
+            <button
+              type="button"
+              aria-label="Buka halaman Kasir POS"
+              onClick={() => onNavigate('pos')}
+              className="kpi-corner-btn kpi-corner-btn-outline"
+            >
+              <ArrowUpRightGlyph />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('pos')}
-            className="metric-jump-btn"
-          >
-            <span>Buka Kasir POS untuk catat pesanan</span>
-            <span aria-hidden="true">→</span>
-          </button>
+
+          <p className="kpi-big-num-dark tabular-nums">{formatRupiah(summary.totalRevenue)}</p>
+
+          <div className="kpi-foot-row">
+            <span className="kpi-delta-chip-soft">Omzet</span>
+            <span className="kpi-foot-text-dark">Nilai jual periode {periodLabel}</span>
+          </div>
         </div>
 
-        <div className="metric-panel">
-          <div>
-            <div className="metric-header">
-              <h2 className="metric-label">Total Modal HPP Produk</h2>
-              <span className="metric-tag badge-neutral">Modal HPP</span>
-            </div>
-            <p className="metric-amount tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-              {formatRupiah(summary.totalCost)}
-            </p>
-            <p className="metric-note">
-              Akumulasi HPP dari {summary.totalItemsSold} porsi menu yang terjual pada periode ini.
-            </p>
+        <div className="kpi-card-clean">
+          <div className="kpi-card-head">
+            <h2 className="kpi-title-dark">Total Modal HPP</h2>
+            <button
+              type="button"
+              aria-label="Buka halaman Menu dan HPP"
+              onClick={() => onNavigate('products')}
+              className="kpi-corner-btn kpi-corner-btn-outline"
+            >
+              <ArrowUpRightGlyph />
+            </button>
           </div>
+
+          <p className="kpi-big-num-dark tabular-nums">{formatRupiah(summary.totalCost)}</p>
+
+          <div className="kpi-foot-row">
+            <span className="kpi-delta-chip-soft">HPP</span>
+            <span className="kpi-foot-text-dark">Modal {summary.totalItemsSold} porsi terjual</span>
+          </div>
+        </div>
+
+        <div className="kpi-card-clean">
+          <div className="kpi-card-head">
+            <h2 className="kpi-title-dark">Pesanan Selesai</h2>
+            <button
+              type="button"
+              aria-label="Gulir ke daftar pesanan"
+              onClick={scrollToTable}
+              className="kpi-corner-btn kpi-corner-btn-outline"
+            >
+              <ArrowUpRightGlyph />
+            </button>
+          </div>
+
+          <p className="kpi-big-num-dark tabular-nums">{summary.totalTransactions}</p>
+
+          <div className="kpi-foot-row tabular-nums">
+            <span className="kpi-foot-text-dark">{summary.totalItemsSold} porsi menu terjual</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="fernly-analytics-grid">
+        <section className="panel-card chart-panel" aria-labelledby="chart-untung-heading">
+          <div>
+            <div className="panel-head">
+              <div>
+                <h2 id="chart-untung-heading" className="panel-title">
+                  Seberapa besar penjualan menjadi keuntungan bersih? ({periodLabel})
+                </h2>
+                <p className="panel-desc">
+                  Perbandingan langsung antara total nilai jual produk dan akumulasi keuntungan setelah dikurangi HPP.
+                </p>
+              </div>
+            </div>
+
+            <div className="chart-legend-summary tabular-nums">
+              <span className="chart-pill">
+                <span className="swatch-dot swatch-in" aria-hidden="true" />
+                <span>Total Harga Jual: {formatRupiah(summary.totalRevenue)}</span>
+              </span>
+              <span className="chart-pill">
+                <span className="swatch-dot swatch-gold" aria-hidden="true" />
+                <span>Akumulasi Keuntungan: {formatRupiah(summary.netProfit)}</span>
+              </span>
+            </div>
+          </div>
+
+          <InteractiveBarChart
+            totalRevenue={summary.totalRevenue}
+            netProfit={summary.netProfit}
+            periodLabel={periodLabel}
+          />
+        </section>
+
+        <section className="highlight-reminder-card" aria-labelledby="sorotan-menu-heading">
+          <div>
+            <h2 id="sorotan-menu-heading" className="panel-title">
+              Sorotan Menu Terbaik
+            </h2>
+            <p className="panel-desc">Produk penyumbang keuntungan tertinggi periode {periodLabel}.</p>
+
+            {topProfitProduct ? (
+              <div style={{ marginTop: '20px' }}>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '1.32rem',
+                    fontWeight: 800,
+                    lineHeight: 1.25,
+                    color: 'var(--ink-cobalt)',
+                  }}
+                >
+                  {topProfitProduct.name}
+                </p>
+                <p
+                  className="tabular-nums"
+                  style={{ margin: '8px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}
+                >
+                  Terjual <strong>{topProfitProduct.sold_qty} porsi</strong> • Total untung{' '}
+                  <strong style={{ color: 'var(--ink-primary)' }}>
+                    {formatRupiah(topProfitProduct.sold_profit)}
+                  </strong>
+                </p>
+
+                <div
+                  className="tabular-nums"
+                  style={{
+                    marginTop: '14px',
+                    padding: '12px 14px',
+                    borderRadius: '14px',
+                    background: 'var(--bg-warm-wash)',
+                    border: '1px solid var(--border-blue)',
+                    fontSize: '0.82rem',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  Harga Jual {formatRupiah(topProfitProduct.selling_price)} − HPP{' '}
+                  {formatRupiah(topProfitProduct.cost_price)} ={' '}
+                  <strong style={{ color: 'var(--ink-cobalt-deep)' }}>
+                    {formatRupiah(topProfitProduct.unit_profit)} / porsi
+                  </strong>
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: '20px' }}>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '1.12rem',
+                    fontWeight: 800,
+                    color: 'var(--ink-cobalt)',
+                  }}
+                >
+                  Belum ada penjualan tercatat
+                </p>
+                <p style={{ margin: '6px 0 0', fontSize: '0.85rem', color: 'var(--ink-muted)' }}>
+                  Pastikan HPP tiap menu sudah terisi, lalu catat pesanan pelanggan di halaman Kasir POS.
+                </p>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => onNavigate('products')}
-            className="metric-jump-btn"
+            className="btn-primary"
+            style={{ width: '100%' }}
           >
-            <span>Kelola HPP &amp; harga tiap produk</span>
-            <span aria-hidden="true">→</span>
+            Kelola Menu &amp; HPP
           </button>
-        </div>
-      </section>
-
-      <section className="panel-card chart-panel" aria-labelledby="chart-untung-heading">
-        <div>
-          <div className="panel-head">
-            <div>
-              <h2 id="chart-untung-heading" className="panel-title">
-                Seberapa besar penjualan menjadi keuntungan bersih? ({periodLabel})
-              </h2>
-              <p className="panel-desc">
-                Perbandingan langsung antara total nilai jual produk dan akumulasi keuntungan setelah dikurangi HPP.
-              </p>
-            </div>
-          </div>
-
-          <div className="chart-legend-summary tabular-nums">
-            <span className="chart-pill">
-              <span className="swatch-dot swatch-in" aria-hidden="true" />
-              <span>Total Harga Jual: {formatRupiah(summary.totalRevenue)}</span>
-            </span>
-            <span className="chart-pill">
-              <span
-                className="swatch-dot"
-                style={{ background: summary.netProfit >= 0 ? '#0369a1' : '#be123c' }}
-                aria-hidden="true"
-              />
-              <span>Akumulasi Keuntungan: {formatRupiah(summary.netProfit)}</span>
-            </span>
-            <span className="chart-pill">
-              <span>Total Modal HPP: {formatRupiah(summary.totalCost)}</span>
-            </span>
-          </div>
-        </div>
-
-        <InteractiveBarChart
-          totalRevenue={summary.totalRevenue}
-          netProfit={summary.netProfit}
-          periodLabel={periodLabel}
-        />
-      </section>
+        </section>
+      </div>
 
       <section
         id="riwayat-penjualan-panel"
@@ -171,7 +255,7 @@ export default function DashboardPage({
           <div className="table-filters">
             <div className="toolbar-field" style={{ minWidth: '250px', flex: '1 1 250px' }}>
               <label htmlFor="tx-filter-search" className="toolbar-label">
-                Cari Nama Menu / Pembeli
+                Saring Nama Menu / Pembeli
               </label>
               <div className="search-input-wrap">
                 <SearchGlyph />
@@ -181,7 +265,7 @@ export default function DashboardPage({
                   value={txSearch}
                   onChange={(e) => setTxSearch(e.target.value)}
                   className="input-control"
-                  style={{ minHeight: '44px' }}
+                  style={{ minHeight: '44px', borderRadius: '999px' }}
                   placeholder="Ketik nama menu atau catatan pembeli..."
                 />
               </div>

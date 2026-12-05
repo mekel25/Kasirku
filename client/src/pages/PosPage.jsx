@@ -5,6 +5,8 @@ import { PrintGlyph, SearchGlyph } from '../components/Icons';
 export default function PosPage({
   products,
   allCategories,
+  posSearch,
+  setPosSearch,
   cart,
   cartCount,
   cartTotal,
@@ -20,7 +22,6 @@ export default function PosPage({
   onDismissCompletedOrder,
   onGoToProducts,
 }) {
-  const [posSearch, setPosSearch] = useState('');
   const [posCategoryFilter, setPosCategoryFilter] = useState('Semua');
 
   const filteredPosProducts = useMemo(() => {

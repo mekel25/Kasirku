@@ -29,7 +29,7 @@ export default function AuthPage({ authError, setAuthError, authLoading, onLogin
       <section className="auth-brand-pane">
         <div>
           <div style={{ marginBottom: '26px' }}>
-            <KasirKuLogo size="lg" />
+            <KasirKuLogo size="lg" variant="light" />
           </div>
 
           <h1

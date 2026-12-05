@@ -1,24 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="18" fill="#0F3A8A" />
+  <defs>
+    <linearGradient id="pk" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#881337" />
+      <stop offset="60%" stop-color="#BE185D" />
+      <stop offset="100%" stop-color="#E11D48" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#pk)" />
+  <circle cx="54" cy="10" r="18" fill="#FDE047" fill-opacity="0.28" />
   <path
-    d="M21 15.5C21 12.46 23.46 10 26.5 10H43.5C46.54 10 49 12.46 49 15.5V46.5C49 48.2 47.1 49.2 45.7 48.2L42.5 46L39 48.5C37.8 49.3 36.2 49.3 35 48.5L31.5 46L28.3 48.2C26.9 49.2 25 48.2 25 46.5V19.5"
-    fill="#60A5FA"
-    fill-opacity="0.28"
-  />
-  <path
-    d="M16 17C16 13.686 18.686 11 22 11H37.5L45 18.5V48.2C45 50.05 42.92 51.12 41.42 50.04L38.1 47.65C37.14 46.96 35.86 46.96 34.9 47.65L32.1 49.66C31.14 50.35 29.86 50.35 28.9 49.66L26.1 47.65C25.14 46.96 23.86 46.96 22.9 47.65L19.58 50.04C18.08 51.12 16 50.05 16 48.2V17Z"
+    d="M17 17C17 13.686 19.686 11 23 11H38.5L46 18.5V48.2C46 50.05 43.92 51.12 42.42 50.04L39.1 47.65C38.14 46.96 36.86 46.96 35.9 47.65L33.1 49.66C32.14 50.35 30.86 50.35 29.9 49.66L27.1 47.65C26.14 46.96 24.86 46.96 23.9 47.65L20.58 50.04C19.08 51.12 17 50.05 17 48.2V17Z"
     fill="#FFFFFF"
   />
   <path
-    d="M37.5 11L45 18.5H39.5C38.395 18.5 37.5 17.605 37.5 16.5V11Z"
+    d="M38.5 11L46 18.5H40.5C39.395 18.5 38.5 17.605 38.5 16.5V11Z"
     fill="#FDE047"
   />
   <path
-    d="M22.5 24.5H35.5M22.5 30.5H38.5"
-    stroke="#1D4ED8"
+    d="M23.5 24.5H36.5M23.5 30.5H39.5"
+    stroke="#BE185D"
     stroke-width="3.2"
     stroke-linecap="round"
   />
-  <rect x="22" y="36" width="16.5" height="6" rx="3" fill="#EBF3FF" />
-  <circle cx="35.5" cy="39" r="2.2" fill="#1D4ED8" />
+  <rect x="23" y="36" width="16.5" height="6" rx="3" fill="#FEF3C7" />
+  <circle cx="36.5" cy="39" r="2.2" fill="#9D174D" />
 </svg>

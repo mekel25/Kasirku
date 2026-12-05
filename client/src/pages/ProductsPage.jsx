@@ -4,6 +4,7 @@ import { formatRupiah, formatThousandDots, parseRupiahNumber } from '../utils/fo
 export default function ProductsPage({
   periodLabel,
   products,
+  prodSearch = '',
   allCategories,
   prodForm,
   setProdForm,
@@ -45,6 +46,14 @@ export default function ProductsPage({
     );
     return { ...totals, topProduct };
   }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = prodSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+    );
+  }, [products, prodSearch]);
 
   const handleCreateCategory = () => {
     const added = onAddCustomCategory(newCategoryInput);
@@ -327,26 +336,34 @@ export default function ProductsPage({
                 </tr>
               </thead>
               <tbody>
-                {products.length === 0 ? (
+                {filteredProducts.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="empty-cell">
                       <div className="empty-state-box">
-                        <p className="empty-title">Daftar menu masih kosong</p>
-                        <p className="empty-desc">
-                          Tambahkan nama produk, HPP, dan harga jual melalui formulir di sebelah kiri.
+                        <p className="empty-title">
+                          {products.length === 0
+                            ? 'Daftar menu masih kosong'
+                            : 'Menu yang dicari tidak ditemukan'}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => document.getElementById('prod-name')?.focus()}
-                          className="btn-secondary"
-                        >
-                          Isi Menu Pertama
-                        </button>
+                        <p className="empty-desc">
+                          {products.length === 0
+                            ? 'Tambahkan nama produk, HPP, dan harga jual melalui formulir di sebelah kiri.'
+                            : 'Hapus kata kunci di kolom pencarian atas untuk melihat seluruh menu.'}
+                        </p>
+                        {products.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => document.getElementById('prod-name')?.focus()}
+                            className="btn-secondary"
+                          >
+                            Isi Menu Pertama
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  products.map((p) => {
+                  filteredProducts.map((p) => {
                     const isConfirming = confirmDeleteProdId === p.id;
                     const unitProfit = Number(p.unit_profit ?? p.selling_price - p.cost_price);
                     const totalProfit = Number(p.sold_profit) || 0;

@@ -1,38 +1,50 @@
 :root {
-  --bg-canvas: #f2f7ff;
+  --bg-canvas: #f6f2f4;
   --bg-surface: #ffffff;
-  --bg-tint: #ebf3ff;
-  --bg-tint-hover: #dbeafe;
-  --bg-royal: #0f3a8a;
-  --bg-cobalt: #1d4ed8;
-  --bg-cobalt-hover: #1e40af;
+  --bg-tint: #fff1f5;
+  --bg-tint-hover: #ffe4ee;
+  --bg-warm-wash: linear-gradient(125deg, #fff1f5 0%, #fef9c3 100%);
 
-  --ink-primary: #0b192c;
-  --ink-secondary: #334155;
-  --ink-muted: #475569;
-  --ink-cobalt: #1d4ed8;
-  --ink-cobalt-deep: #1e40af;
+  --bg-royal: #881337;
+  --bg-cobalt: #be185d;
+  --bg-cobalt-hover: #9d174d;
+  --grad-pink-gold:
+    radial-gradient(circle at 92% 10%, rgba(253, 224, 71, 0.34) 0%, rgba(253, 224, 71, 0) 48%),
+    linear-gradient(135deg, #881337 0%, #9d174d 54%, #be185d 100%);
+  --grad-cta:
+    radial-gradient(circle at 95% 15%, rgba(253, 224, 71, 0.28) 0%, rgba(253, 224, 71, 0) 45%),
+    linear-gradient(120deg, #9d174d 0%, #be185d 100%);
 
-  --rose-ink: #be123c;
-  --rose-deep: #9f1239;
-  --rose-tint: #fff1f2;
-  --rose-border: #e11d48;
+  --ink-primary: #1c1017;
+  --ink-secondary: #4a333d;
+  --ink-muted: #57414b;
+  --ink-cobalt: #9d174d;
+  --ink-cobalt-deep: #881337;
+
+  --rose-ink: #b91c1c;
+  --rose-deep: #991b1b;
+  --rose-tint: #fef2f2;
+  --rose-border: #dc2626;
 
   --amber-accent: #fbbf24;
+  --amber-bright: #fde047;
   --amber-tint: #fef3c7;
   --amber-ink: #78350f;
+  --gold-chart-ink: #b45309;
 
-  --border-subtle: #cbd5e1;
-  --border-blue: #bfdbfe;
-  --border-strong: #64748b;
+  --border-subtle: #eadce2;
+  --border-blue: #f3d6e2;
+  --border-strong: #7e626e;
 
+  --radius-xl: 22px;
   --radius-lg: 18px;
-  --radius-md: 12px;
+  --radius-md: 14px;
   --radius-sm: 10px;
-  --radius-xs: 6px;
+  --radius-xs: 8px;
+  --radius-pill: 999px;
 
-  --shadow-panel: 0 2px 8px rgba(15, 58, 138, 0.06);
-  --shadow-elevated: 0 12px 28px rgba(15, 58, 138, 0.14);
+  --shadow-panel: 0 2px 10px rgba(88, 18, 52, 0.045);
+  --shadow-elevated: 0 12px 28px rgba(136, 19, 55, 0.16);
 }
 
 *,
@@ -85,9 +97,9 @@ textarea:disabled,
   outline-offset: 2px;
 }
 
-.masthead :focus-visible,
-.auth-brand-pane :focus-visible,
-.sidebar-nav-item-active:focus-visible {
+.kpi-card-spotlight :focus-visible,
+.sidebar-wave-card :focus-visible,
+.auth-brand-pane :focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 2px;
 }
@@ -126,18 +138,17 @@ textarea:disabled,
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-tab,
   .sidebar-nav-item,
   .btn-collapse-rail,
   .btn-mobile-menu,
   .segmented-btn,
-  .type-option-btn,
-  .quick-chip-btn,
   .btn-primary,
   .btn-secondary,
+  .btn-pill-primary,
+  .btn-pill-outline,
   .btn-danger-soft,
-  .btn-logout,
-  .metric-jump-btn,
+  .btn-logout-top,
+  .kpi-corner-btn,
   .cat-filter-btn,
   .menu-tile,
   .qty-btn,
@@ -152,7 +163,7 @@ textarea:disabled,
       transform 120ms ease;
   }
 
-  .cashflow-meter-fill-in {
+  .wave-progress-fill {
     transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 

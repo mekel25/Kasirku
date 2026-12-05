@@ -40,8 +40,10 @@ export function DownloadGlyph() {
 export function ProfitChartGlyph() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="3" y="9" width="5" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.9" />
-      <rect x="11" y="4" width="6" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.9" />
+      <rect x="3" y="3" width="6" height="6" rx="1.8" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="11" y="3" width="6" height="6" rx="1.8" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="3" y="11" width="6" height="6" rx="1.8" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="11" y="11" width="6" height="6" rx="1.8" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   );
 }
@@ -77,10 +79,10 @@ export function MenuTagGlyph() {
 export function ClockDialGlyph() {
   return (
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.25" stroke="#E0F2FE" strokeWidth="1.7" />
+      <circle cx="10" cy="10" r="7.25" stroke="#9D174D" strokeWidth="1.8" />
       <path
         d="M10 6.2v4.1l2.7 1.7"
-        stroke="#FDE047"
+        stroke="#B45309"
         strokeWidth="1.9"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -94,6 +96,20 @@ export function LogoutDoorGlyph() {
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         d="M8.5 3.75H5.75A1.75 1.75 0 004 5.5v9a1.75 1.75 0 001.75 1.75H8.5M12.75 6.75L16 10l-3.25 3.25M7.75 10H15.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function ArrowUpRightGlyph() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M6.5 13.5L13.5 6.5M7.5 6.5h6v6"
         stroke="currentColor"
         strokeWidth="1.9"
         strokeLinecap="round"

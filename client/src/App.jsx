@@ -63,6 +63,8 @@ export default function App() {
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [txSearch, setTxSearch] = useState('');
+  const [posSearch, setPosSearch] = useState('');
+  const [prodSearch, setProdSearch] = useState('');
 
   const [products, setProducts] = useState([]);
   const [customCategories, setCustomCategories] = useState(() => {
@@ -90,7 +92,7 @@ export default function App() {
       const now = new Date();
       setClock({
         dateStr: now.toLocaleDateString('id-ID', {
-          weekday: 'long',
+          weekday: 'short',
           day: 'numeric',
           month: 'short',
           year: 'numeric',
@@ -415,17 +417,29 @@ export default function App() {
   const periodLabel = PERIOD_LABELS[period] || 'Bulanan';
   const pageTitle =
     activeNav === 'dashboard'
-      ? 'Laporan Akumulasi Keuntungan'
+      ? 'Laporan Keuntungan'
       : activeNav === 'pos'
-        ? 'Kasir Pelayanan Pelanggan (POS)'
-        : 'Katalog Menu, HPP & Keuntungan Produk';
+        ? 'Kasir Pelayanan Pelanggan'
+        : 'Katalog Menu & HPP';
 
   const pageSubtitle =
     activeNav === 'dashboard'
-      ? `Rekap keuntungan bersih dari selisih Harga Jual dan HPP periode ${periodLabel} (${selectedDate}).`
+      ? ` Seluruh akumulasi harga jual dan keuntungan produk ${user.businessName} dalam satu layar tenang.`
       : activeNav === 'pos'
-        ? 'Ketuk menu di sebelah kiri untuk mencatat pesanan pelanggan secara langsung.'
-        : `Atur HPP serta harga jual tiap menu dan pantau akumulasi keuntungan periode ${periodLabel}.`;
+        ? 'Ketuk menu pilihan pelanggan untuk menghitung pesanan dan mencetak struk.'
+        : `Atur modal HPP serta harga jual tiap menu dan pantau porsi terjual periode ${periodLabel}.`;
+
+  const activeSearchValue =
+    activeNav === 'dashboard' ? txSearch : activeNav === 'pos' ? posSearch : prodSearch;
+  const handleActiveSearchChange = (val) => {
+    if (activeNav === 'dashboard') setTxSearch(val);
+    else if (activeNav === 'pos') setPosSearch(val);
+    else setProdSearch(val);
+  };
+  const activeSearchPlaceholder =
+    activeNav === 'dashboard'
+      ? 'Cari pesanan atau nama pembeli...'
+      : 'Cari nama makanan atau minuman...';
 
   return (
     <div className="app-shell">
@@ -435,112 +449,120 @@ export default function App() {
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      <AppHeader
-        user={user}
-        clock={clock}
-        onLogout={handleLogout}
-        mobileMenuOpen={mobileMenuOpen}
-        onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
-        menuTriggerRef={menuTriggerRef}
-      />
-
-      <div className={`body-shell-grid ${sidebarCollapsed ? 'body-shell-collapsed' : ''}`}>
+      <div className={`fernly-frame ${sidebarCollapsed ? 'fernly-frame-collapsed' : ''}`}>
         <AppSidebar
-          user={user}
           activeNav={activeNav}
           onSelectNav={setActiveNav}
           cartCount={cartCount}
           periodLabel={periodLabel}
-          selectedDate={selectedDate}
+          totalItemsSold={summary.totalItemsSold}
+          profitMargin={summary.profitMargin}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
           mobileMenuOpen={mobileMenuOpen}
           onCloseMobileMenu={handleCloseMobileMenu}
+          onExportCsv={handleExportCsv}
+          onLogout={handleLogout}
         />
 
         <div className="workspace-column">
-          <CommandStrip
-            pageTitle={pageTitle}
-            pageSubtitle={pageSubtitle}
-            period={period}
-            onChangePeriod={setPeriod}
-            selectedDate={selectedDate}
-            onChangeDate={setSelectedDate}
-            exportingCsv={exportingCsv}
-            onExportCsv={handleExportCsv}
+          <AppHeader
+            user={user}
+            clock={clock}
+            onLogout={handleLogout}
+            searchQuery={activeSearchValue}
+            onSearchChange={handleActiveSearchChange}
+            searchPlaceholder={activeSearchPlaceholder}
+            mobileMenuOpen={mobileMenuOpen}
+            onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+            menuTriggerRef={menuTriggerRef}
           />
 
-          <main id="konten-utama" className="workspace-main no-print">
-            <div className="section-stack">
-              {dataLoading && (
-                <div className="state-banner state-banner-loading" role="status" aria-live="polite">
-                  <span>Memuat data penjualan dan keuntungan periode {periodLabel}...</span>
-                </div>
-              )}
+          <main id="konten-utama" className="workspace-surface no-print">
+            <CommandStrip
+              pageTitle={pageTitle}
+              pageSubtitle={pageSubtitle}
+              period={period}
+              onChangePeriod={setPeriod}
+              selectedDate={selectedDate}
+              onChangeDate={setSelectedDate}
+              exportingCsv={exportingCsv}
+              onExportCsv={handleExportCsv}
+              activeNav={activeNav}
+              onNavigate={setActiveNav}
+            />
 
-              {dataError && (
-                <div className="state-banner state-banner-error" role="alert">
-                  <span>Kendala memuat data: {dataError}</span>
-                  <button type="button" onClick={refreshAll} className="btn-secondary">
-                    Muat Ulang Data
-                  </button>
-                </div>
-              )}
+            {dataLoading && (
+              <div className="state-banner state-banner-loading" role="status" aria-live="polite">
+                <span>Memuat data penjualan dan keuntungan periode {periodLabel}...</span>
+              </div>
+            )}
 
-              {activeNav === 'dashboard' && (
-                <DashboardPage
-                  periodLabel={periodLabel}
-                  selectedDate={selectedDate}
-                  summary={summary}
-                  transactions={transactions}
-                  pagination={pagination}
-                  txSearch={txSearch}
-                  setTxSearch={setTxSearch}
-                  onDeleteTx={handleDeleteTx}
-                  onChangePage={fetchTransactions}
-                  onNavigate={setActiveNav}
-                />
-              )}
+            {dataError && (
+              <div className="state-banner state-banner-error" role="alert">
+                <span>Kendala memuat data: {dataError}</span>
+                <button type="button" onClick={refreshAll} className="btn-secondary">
+                  Muat Ulang Data
+                </button>
+              </div>
+            )}
 
-              {activeNav === 'pos' && (
-                <PosPage
-                  products={products}
-                  allCategories={allCategories}
-                  cart={cart}
-                  cartCount={cartCount}
-                  cartTotal={cartTotal}
-                  onAddToCart={addToCart}
-                  onUpdateCartQty={updateCartQty}
-                  onClearCart={() => setCart([])}
-                  posNote={posNote}
-                  setPosNote={setPosNote}
-                  onSubmitPosCheckout={handlePosCheckout}
-                  submittingPos={submittingPos}
-                  completedOrder={completedOrder}
-                  onOpenReceipt={(order) => {
-                    setReceiptModal(order);
-                    setCompletedOrder(null);
-                  }}
-                  onDismissCompletedOrder={() => setCompletedOrder(null)}
-                  onGoToProducts={() => setActiveNav('products')}
-                />
-              )}
+            {activeNav === 'dashboard' && (
+              <DashboardPage
+                periodLabel={periodLabel}
+                summary={summary}
+                products={products}
+                transactions={transactions}
+                pagination={pagination}
+                txSearch={txSearch}
+                setTxSearch={setTxSearch}
+                onDeleteTx={handleDeleteTx}
+                onChangePage={fetchTransactions}
+                onNavigate={setActiveNav}
+              />
+            )}
 
-              {activeNav === 'products' && (
-                <ProductsPage
-                  periodLabel={periodLabel}
-                  products={products}
-                  allCategories={allCategories}
-                  prodForm={prodForm}
-                  setProdForm={setProdForm}
-                  onResetProdForm={resetProdForm}
-                  onSubmitProduct={handleProductSubmit}
-                  submittingProd={submittingProd}
-                  onAddCustomCategory={handleAddCustomCategory}
-                  onDeleteProduct={handleDeleteProduct}
-                />
-              )}
-            </div>
+            {activeNav === 'pos' && (
+              <PosPage
+                products={products}
+                allCategories={allCategories}
+                posSearch={posSearch}
+                setPosSearch={setPosSearch}
+                cart={cart}
+                cartCount={cartCount}
+                cartTotal={cartTotal}
+                onAddToCart={addToCart}
+                onUpdateCartQty={updateCartQty}
+                onClearCart={() => setCart([])}
+                posNote={posNote}
+                setPosNote={setPosNote}
+                onSubmitPosCheckout={handlePosCheckout}
+                submittingPos={submittingPos}
+                completedOrder={completedOrder}
+                onOpenReceipt={(order) => {
+                  setReceiptModal(order);
+                  setCompletedOrder(null);
+                }}
+                onDismissCompletedOrder={() => setCompletedOrder(null)}
+                onGoToProducts={() => setActiveNav('products')}
+              />
+            )}
+
+            {activeNav === 'products' && (
+              <ProductsPage
+                periodLabel={periodLabel}
+                products={products}
+                prodSearch={prodSearch}
+                allCategories={allCategories}
+                prodForm={prodForm}
+                setProdForm={setProdForm}
+                onResetProdForm={resetProdForm}
+                onSubmitProduct={handleProductSubmit}
+                submittingProd={submittingProd}
+                onAddCustomCategory={handleAddCustomCategory}
+                onDeleteProduct={handleDeleteProduct}
+              />
+            )}
           </main>
 
           <AppFooter
