@@ -73,3 +73,32 @@ export function MenuTagGlyph() {
     </svg>
   );
 }
+
+export function ClockDialGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.25" stroke="#E0F2FE" strokeWidth="1.7" />
+      <path
+        d="M10 6.2v4.1l2.7 1.7"
+        stroke="#FDE047"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function LogoutDoorGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M8.5 3.75H5.75A1.75 1.75 0 004 5.5v9a1.75 1.75 0 001.75 1.75H8.5M12.75 6.75L16 10l-3.25 3.25M7.75 10H15.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { getBusinessInitials } from '../utils/formatters';
+import { ClockDialGlyph, LogoutDoorGlyph } from './Icons';
 import KasirKuLogo from './KasirKuLogo';
 
 export default function AppHeader({
@@ -51,12 +52,18 @@ export default function AppHeader({
         <div className="masthead-actions">
           {clock.dateStr && (
             <div className="clock-readout" aria-label="Waktu lokal kasir">
-              <p className="clock-date">{clock.dateStr}</p>
-              <p className="clock-time tabular-nums">{clock.timeStr} WIB</p>
+              <span className="clock-icon-chip">
+                <ClockDialGlyph />
+              </span>
+              <span className="clock-time tabular-nums">{clock.timeStr} WIB</span>
+              <span className="clock-sep" aria-hidden="true" />
+              <span className="clock-date">{clock.dateStr}</span>
             </div>
           )}
+
           <button type="button" onClick={() => onLogout()} className="btn-logout">
-            Keluar
+            <LogoutDoorGlyph />
+            <span>Keluar</span>
           </button>
         </div>
       </div>

@@ -197,59 +197,85 @@
 
 .clock-readout {
   display: none;
-  text-align: right;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  background: rgba(11, 25, 44, 0.24);
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--radius-md);
+  background: rgba(9, 24, 54, 0.36);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1140px) {
   .clock-readout {
-    display: block;
+    display: inline-flex;
   }
 }
 
-.clock-date {
-  margin: 0;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #eff6ff;
+.clock-icon-chip {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .clock-time {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 800;
   color: #ffffff;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.clock-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.24);
+  flex-shrink: 0;
+}
+
+.clock-date {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #e0f2fe;
+  white-space: nowrap;
 }
 
 .btn-logout {
   min-height: 44px;
   min-width: 44px;
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(11, 25, 44, 0.22);
-  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #ffffff;
+  background: #ffffff;
+  color: var(--bg-royal);
   font-family: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
+  box-shadow: 0 3px 10px rgba(9, 24, 54, 0.18);
 }
 
 .btn-logout:hover {
-  background: #ffffff;
+  background: var(--rose-tint);
   color: var(--rose-ink);
-  border-color: #ffffff;
+  border-color: #fecdd3;
+  box-shadow: 0 4px 12px rgba(9, 24, 54, 0.22);
 }
 
 .btn-logout:active {
   transform: translateY(1px);
+  box-shadow: 0 1px 4px rgba(9, 24, 54, 0.18);
 }
 
 .body-shell-grid {
