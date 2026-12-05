@@ -1,18 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-require('dotenv').config();
 
-// Validasi variabel environment penting saat startup
-if (!process.env.DATABASE_URL) {
-  console.error('FATAL ERROR: DATABASE_URL belum diatur di file .env');
-  process.exit(1);
-}
-if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
-  console.error('FATAL ERROR: JWT_SECRET belum diatur di file .env atau kurang dari 16 karakter.');
-  process.exit(1);
-}
-
+const env = require('./config/env');
 const { pool } = require('./db');
 const { createRateLimiter, securityHeaders } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
@@ -21,17 +11,13 @@ const transactionRoutes = require('./routes/transactions');
 const reportRoutes = require('./routes/reports');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
+app.disable('x-powered-by');
 app.use(securityHeaders);
-
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
-  : null;
 
 app.use(
   cors({
-    origin: allowedOrigins || true,
+    origin: env.corsOrigins || true,
     credentials: true,
   })
 );
@@ -41,7 +27,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 const authLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 20,
-  message: 'Terlalu banyak percobaan login/registrasi. Silakan tunggu 1 menit.',
+  message: 'Terlalu banyak percobaan masuk atau daftar. Silakan tunggu 1 menit.',
 });
 
 const apiLimiter = createRateLimiter({
@@ -50,17 +36,17 @@ const apiLimiter = createRateLimiter({
   message: 'Terlalu banyak permintaan ke server. Silakan coba sesaat lagi.',
 });
 
-app.get('/api/health', async (req, res) => {
+app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({
+    return res.json({
       status: 'ok',
       database: 'connected',
       service: 'KasirKu API',
       timestamp: new Date().toISOString(),
     });
-  } catch (err) {
-    res.status(503).json({
+  } catch {
+    return res.status(503).json({
       status: 'degraded',
       database: 'disconnected',
       service: 'KasirKu API',
@@ -74,26 +60,29 @@ app.use('/api/products', apiLimiter, productRoutes);
 app.use('/api/transactions', apiLimiter, transactionRoutes);
 app.use('/api/reports', apiLimiter, reportRoutes);
 
-// Handler 404 khusus endpoint /api/*
-app.use('/api/*', (req, res) => {
+app.use('/api/*', (_req, res) => {
   res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
 });
 
-app.get('*', (req, res) => {
+app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`Server KasirKu berjalan di http://localhost:${PORT}`);
+// Menangkap JSON tidak valid dari express.json tanpa membocorkan stack trace server
+app.use((err, _req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Format data JSON tidak valid.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Ukuran data melebihi batas maksimum.' });
+  }
+  return next(err);
 });
 
-function gracefulShutdown(signal) {
-  console.log(`\nMenerima sinyal ${signal}, menutup server dan koneksi database...`);
-  server.close(async () => {
-    await pool.end().catch(() => { });
-    process.exit(0);
+if (require.main === module) {
+  app.listen(env.port, () => {
+    console.log(`Server KasirKu berjalan di http://localhost:${env.port}`);
   });
 }
 
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+module.exports = app;

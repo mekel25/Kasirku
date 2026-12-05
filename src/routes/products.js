@@ -4,9 +4,10 @@ const { authenticateToken } = require('../middleware/auth');
 const { isValidUuid, normalizeDateStr, buildSargablePeriodClause } = require('../utils/helpers');
 
 const router = express.Router();
+const MAX_PRICE = 999999999999;
+
 router.use(authenticateToken);
 
-// GET /api/products?search=&period=daily|monthly|yearly&date=YYYY-MM-DD
 router.get('/', async (req, res) => {
   try {
     const { search = '', period = 'monthly', date } = req.query;
@@ -14,12 +15,13 @@ router.get('/', async (req, res) => {
     const safeDate = normalizeDateStr(date);
 
     const products = await withUserContext(req.user.id, async (client) => {
-      const params = [];
+      // Filter user_id eksplisit di aplikasi sekaligus RLS agar tetap terkunci di role BYPASSRLS (Supabase)
+      const params = [req.user.id];
       const periodClause = buildSargablePeriodClause(safePeriod, safeDate, params, 't.transaction_date');
 
       let searchClause = 'TRUE';
       if (typeof search === 'string' && search.trim()) {
-        params.push(`%${search.trim()}%`);
+        params.push(`%${search.trim().slice(0, 100)}%`);
         searchClause = `(p.name ILIKE $${params.length} OR p.category ILIKE $${params.length})`;
       }
 
@@ -30,9 +32,11 @@ router.get('/', async (req, res) => {
                 ROUND(COALESCE(SUM(CASE WHEN t.id IS NOT NULL THEN ti.subtotal ELSE 0 END), 0), 2)::float8 AS sold_revenue,
                 p.created_at, p.updated_at
          FROM products p
-         LEFT JOIN transaction_items ti ON ti.product_id = p.id
-         LEFT JOIN transactions t ON t.id = ti.transaction_id AND t.type = 'income' AND ${periodClause}
-         WHERE ${searchClause}
+         LEFT JOIN transaction_items ti
+           ON ti.product_id = p.id AND ti.user_id = $1
+         LEFT JOIN transactions t
+           ON t.id = ti.transaction_id AND t.user_id = $1 AND t.type = 'income' AND ${periodClause}
+         WHERE p.user_id = $1 AND ${searchClause}
          GROUP BY p.id
          ORDER BY sold_qty DESC, p.name ASC`,
         params
@@ -40,24 +44,23 @@ router.get('/', async (req, res) => {
       return result.rows;
     });
 
-    res.json({ products, period: safePeriod, referenceDate: safeDate });
+    return res.json({ products, period: safePeriod, referenceDate: safeDate });
   } catch (err) {
-    console.error('Get products error:', err);
-    res.status(500).json({ error: 'Gagal mengambil daftar produk.' });
+    console.error('Get products error:', err.message);
+    return res.status(500).json({ error: 'Gagal mengambil daftar produk.' });
   }
 });
 
-// POST /api/products
 router.post('/', async (req, res) => {
   try {
-    const { name, category = 'Menu Utama', sellingPrice } = req.body || {};
+    const { name, category = 'Makanan', sellingPrice } = req.body || {};
 
     if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ error: 'Nama produk wajib diisi.' });
     }
     const numSelling = Number(sellingPrice);
-    if (!Number.isFinite(numSelling) || numSelling <= 0) {
-      return res.status(400).json({ error: 'Harga produk harus lebih besar dari 0.' });
+    if (!Number.isFinite(numSelling) || numSelling <= 0 || numSelling > MAX_PRICE) {
+      return res.status(400).json({ error: 'Harga jual produk tidak valid.' });
     }
 
     const created = await withUserContext(req.user.id, async (client) => {
@@ -70,21 +73,20 @@ router.post('/', async (req, res) => {
         [
           req.user.id,
           name.trim().slice(0, 150),
-          String(category || 'Menu Utama').trim().slice(0, 100) || 'Menu Utama',
+          String(category || 'Makanan').trim().slice(0, 100) || 'Makanan',
           numSelling,
         ]
       );
       return result.rows[0];
     });
 
-    res.status(201).json({ product: created });
+    return res.status(201).json({ product: created });
   } catch (err) {
-    console.error('Create product error:', err);
-    res.status(500).json({ error: 'Gagal menambahkan produk.' });
+    console.error('Create product error:', err.message);
+    return res.status(500).json({ error: 'Gagal menambahkan produk.' });
   }
 });
 
-// PUT /api/products/:id
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -92,29 +94,29 @@ router.put('/:id', async (req, res) => {
       return res.status(400).json({ error: 'ID produk tidak valid.' });
     }
 
-    const { name, category = 'Menu Utama', sellingPrice } = req.body || {};
-
+    const { name, category = 'Makanan', sellingPrice } = req.body || {};
     if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ error: 'Nama produk wajib diisi.' });
     }
     const numSelling = Number(sellingPrice);
-    if (!Number.isFinite(numSelling) || numSelling <= 0) {
-      return res.status(400).json({ error: 'Harga produk harus lebih besar dari 0.' });
+    if (!Number.isFinite(numSelling) || numSelling <= 0 || numSelling > MAX_PRICE) {
+      return res.status(400).json({ error: 'Harga jual produk tidak valid.' });
     }
 
     const updated = await withUserContext(req.user.id, async (client) => {
       const result = await client.query(
         `UPDATE products
          SET name = $1, category = $2, selling_price = $3
-         WHERE id = $4
+         WHERE id = $4 AND user_id = $5
          RETURNING id, name, category,
                    ROUND(selling_price, 2)::float8 AS selling_price,
                    updated_at`,
         [
           name.trim().slice(0, 150),
-          String(category || 'Menu Utama').trim().slice(0, 100) || 'Menu Utama',
+          String(category || 'Makanan').trim().slice(0, 100) || 'Makanan',
           numSelling,
           id,
+          req.user.id,
         ]
       );
       return result.rows[0];
@@ -124,14 +126,13 @@ router.put('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Produk tidak ditemukan.' });
     }
 
-    res.json({ product: updated });
+    return res.json({ product: updated });
   } catch (err) {
-    console.error('Update product error:', err);
-    res.status(500).json({ error: 'Gagal memperbarui produk.' });
+    console.error('Update product error:', err.message);
+    return res.status(500).json({ error: 'Gagal memperbarui produk.' });
   }
 });
 
-// DELETE /api/products/:id
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -140,7 +141,10 @@ router.delete('/:id', async (req, res) => {
     }
 
     const deleted = await withUserContext(req.user.id, async (client) => {
-      const result = await client.query('DELETE FROM products WHERE id = $1 RETURNING id', [id]);
+      const result = await client.query(
+        'DELETE FROM products WHERE id = $1 AND user_id = $2 RETURNING id',
+        [id, req.user.id]
+      );
       return result.rows[0];
     });
 
@@ -148,10 +152,10 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Produk tidak ditemukan.' });
     }
 
-    res.json({ message: 'Produk berhasil dihapus.', id: deleted.id });
+    return res.json({ message: 'Produk berhasil dihapus.', id: deleted.id });
   } catch (err) {
-    console.error('Delete product error:', err);
-    res.status(500).json({ error: 'Gagal menghapus produk.' });
+    console.error('Delete product error:', err.message);
+    return res.status(500).json({ error: 'Gagal menghapus produk.' });
   }
 });
 

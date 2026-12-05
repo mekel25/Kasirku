@@ -1,19 +1,27 @@
 const jwt = require('jsonwebtoken');
+const env = require('../config/env');
+const { isValidUuid } = require('../utils/helpers');
 
 function authenticateToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Akses ditolak. Token masuk tidak ditemukan.' });
+  }
 
+  const token = authHeader.slice(7).trim();
   if (!token) {
-    return res.status(401).json({ error: 'Akses ditolak. Token login tidak ditemukan.' });
+    return res.status(401).json({ error: 'Akses ditolak. Token masuk tidak ditemukan.' });
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // { id, email, businessName, fullName }
-    next();
-  } catch (err) {
-    return res.status(403).json({ error: 'Sesi login tidak valid atau telah kedaluwarsa.' });
+    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+    if (!decoded || !isValidUuid(decoded.id)) {
+      return res.status(403).json({ error: 'Token sesi tidak valid.' });
+    }
+    req.user = decoded;
+    return next();
+  } catch {
+    return res.status(403).json({ error: 'Sesi masuk tidak valid atau telah berakhir.' });
   }
 }
 

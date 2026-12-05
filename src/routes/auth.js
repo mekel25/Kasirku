@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const env = require('../config/env');
 const { pool } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 
@@ -15,12 +16,14 @@ function signUserToken(user) {
       businessName: user.business_name,
       fullName: user.full_name,
     },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    env.jwtSecret,
+    {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    }
   );
 }
 
-// POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
     const { businessName, fullName, email, password } = req.body || {};
@@ -38,17 +41,17 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Semua kolom wajib diisi.' });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase().slice(0, 254);
     if (!EMAIL_REGEX.test(normalizedEmail)) {
       return res.status(400).json({ error: 'Format email tidak valid.' });
     }
     if (password.length < 6 || password.length > 128) {
-      return res.status(400).json({ error: 'Password harus terdiri dari 6 hingga 128 karakter.' });
+      return res.status(400).json({ error: 'Kata sandi harus terdiri dari 6 hingga 128 karakter.' });
     }
 
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
     if (existing.rows.length > 0) {
-      return res.status(409).json({ error: 'Email sudah terdaftar. Silakan login.' });
+      return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk ke akun Anda.' });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -62,8 +65,8 @@ router.post('/register', async (req, res) => {
     const user = result.rows[0];
     const token = signUserToken(user);
 
-    res.status(201).json({
-      message: 'Registrasi berhasil. Ruang data PostgreSQL Anda telah siap.',
+    return res.status(201).json({
+      message: 'Registrasi berhasil.',
       token,
       user: {
         id: user.id,
@@ -74,40 +77,45 @@ router.post('/register', async (req, res) => {
     });
   } catch (err) {
     if (err.code === '23505') {
-      return res.status(409).json({ error: 'Email sudah terdaftar. Silakan login.' });
+      return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk ke akun Anda.' });
     }
-    console.error('Register error:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan saat mendaftarkan akun.' });
+    console.error('Register error:', err.message);
+    return res.status(500).json({ error: 'Terjadi kendala saat mendaftarkan akun.' });
   }
 });
 
-// POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body || {};
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-      return res.status(400).json({ error: 'Email dan password wajib diisi.' });
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password ||
+      password.length > 128
+    ) {
+      return res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase().slice(0, 254);
     const result = await pool.query(
       'SELECT id, business_name, full_name, email, password_hash FROM users WHERE email = $1',
       [normalizedEmail]
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Email atau password salah.' });
+      return res.status(401).json({ error: 'Email atau kata sandi salah.' });
     }
 
     const user = result.rows[0];
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
-      return res.status(401).json({ error: 'Email atau password salah.' });
+      return res.status(401).json({ error: 'Email atau kata sandi salah.' });
     }
 
     const token = signUserToken(user);
 
-    res.json({
+    return res.json({
       token,
       user: {
         id: user.id,
@@ -117,12 +125,11 @@ router.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan saat login.' });
+    console.error('Login error:', err.message);
+    return res.status(500).json({ error: 'Terjadi kendala saat memproses masuk akun.' });
   }
 });
 
-// GET /api/auth/me
 router.get('/me', authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(
@@ -133,15 +140,15 @@ router.get('/me', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
     }
     const u = result.rows[0];
-    res.json({
+    return res.json({
       id: u.id,
       businessName: u.business_name,
       fullName: u.full_name,
       email: u.email,
       createdAt: u.created_at,
     });
-  } catch (err) {
-    res.status(500).json({ error: 'Gagal memuat profil pengguna.' });
+  } catch {
+    return res.status(500).json({ error: 'Gagal memuat profil pengguna.' });
   }
 });
 

@@ -1,8 +1,5 @@
--- ============================================================================
--- Skema Database PostgreSQL: KasirKu (Sistem Kasir POS & Keuangan Multi-User)
--- Menggunakan PostgreSQL Row-Level Security (RLS) agar setiap user hanya dapat
--- mengakses dan memodifikasi datanya sendiri langsung di level database.
--- ============================================================================
+-- Skema Database PostgreSQL: KasirKu
+-- Menggabungkan indeks per user_id dan PostgreSQL Row-Level Security (RLS).
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -70,6 +67,9 @@ CREATE TABLE IF NOT EXISTS transaction_items (
 
 CREATE INDEX IF NOT EXISTS idx_transaction_items_tx_id
     ON transaction_items (transaction_id);
+
+CREATE INDEX IF NOT EXISTS idx_transaction_items_user_product
+    ON transaction_items (user_id, product_id);
 
 -- 5. Trigger otomatis update kolom updated_at
 CREATE OR REPLACE FUNCTION set_updated_at()

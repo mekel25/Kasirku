@@ -1,30 +1,27 @@
-# KasirKu — Sistem Kasir POS & Pencatatan Keuangan Full-Stack (PostgreSQL RLS)
+# KasirKu: Sistem Kasir POS & Pencatatan Keuangan Full-Stack
 
-Aplikasi web full-stack untuk **Kasir Point of Sale (POS)**, **Manajemen Produk & Rekap Penjualan**, serta pencatatan **Pemasukan & Pengeluaran** (Harian, Bulanan, Tahunan) dengan **perhitungan keuntungan otomatis** dan **isolasi data multi-user** menggunakan fitur [PostgreSQL Row-Level Security (RLS)](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
+Aplikasi web *full-stack* berbasis **React 19 + Vite**, **Express.js**, dan **PostgreSQL** untuk **Kasir Point of Sale (POS)**, **Manajemen Katalog Menu & Rekap Terjual**, serta **Buku Kas Pemasukan & Pengeluaran** (Harian, Bulanan, Tahunan) dengan isolasi data berlapis antar-akun usaha.
 
 ---
 
-## Fitur Utama
+## Fitur Utama & Keamanan Arsitektur
 
-### 1. Autentikasi Multi-User & Keamanan Berlapis
-- **JWT + bcrypt:** Setiap pengguna dapat mendaftar, login, dan mengelola akun usaha/tokonya masing-masing.
-- **Rate Limiter & Security Headers:** Proteksi otomatis terhadap *brute-force login* dan *payload spam*, dilengkapi sanitasi anti-XSS di frontend dan anti-*CSV Formula Injection* saat ekspor laporan.
-- **Isolasi Database per User (PostgreSQL RLS):** Setiap kueri pada tabel `transactions`, `products`, dan `transaction_items` dibungkus dalam transaksi `SET LOCAL app.current_user_id` dengan kebijakan `FORCE ROW LEVEL SECURITY` langsung di level database PostgreSQL.
+### 1. Keamanan Berlapis (Application + Database Isolation)
+- **Autentikasi JWT (`HS256`) + `bcrypt`**: Kata sandi di-*hash* menggunakan `bcryptjs` (10 *salt rounds*), token diverifikasi dengan algoritma `HS256` terikat serta validasi format UUID pengguna.
+- **Isolasi Data Ganda (SQL `user_id` + PostgreSQL RLS)**: Seluruh kueri `SELECT`, `INSERT`, `UPDATE`, dan `DELETE` memfilter `user_id` secara eksplisit di lapisan aplikasi sekaligus mengaktifkan transaksi `SET LOCAL app.current_user_id` untuk kebijakan [PostgreSQL Row-Level Security (RLS)](https://www.postgresql.org/docs/current/ddl-rowsecurity.html). Pendekatan ini menjamin data tiap akun usaha tetap terisolasi rapat baik pada role terbatas Docker (`kasir_app`) maupun koneksi *Session Pooler* Supabase (`postgres`).
+- **Proteksi HTTP & Sanitasi Ekspor**: Dilengkapi *Rate Limiter* berbasis memori terukur, *Content-Security-Policy (CSP)*, penonaktifan *header* `X-Powered-By`, pembatasan ukuran *payload* JSON (`256kb`), serta sanitasi anti-*CSV Formula Injection* saat mengunduh laporan ke Excel.
 
-### 2. Produk & Rekap Penjualan (Harian, Bulanan, Tahunan)
-- **Input Produk Praktis (Tanpa Ribet Stok):** Cukup masukkan **Nama Produk / Menu**, pilih **Kategori**, dan **Harga Produk (Rp)**.
-- **Dropdown Kategori Kustom:** Tersedia pilihan kategori bawaan (**Makanan**, **Minuman**, **Jajanan**) serta tombol **`+ Tambah Kategori`** untuk menambahkan kategori baru sesuai kebutuhan usaha pengguna.
-- **Rekap Otomatis Produk Terjual:** Menghitung berapa kali setiap produk terjual (`...x`) beserta total omzet per produk secara otomatis mengikuti filter periode **Harian**, **Bulanan**, atau **Tahunan** yang sedang dipilih.
+### 2. Kasir Point of Sale (POS) Dua Langkah
+- Pilih menu berdasarkan kategori atau pencarian instan ke dalam **Nota Pesanan Pelanggan**.
+- Simpan pesanan terlebih dahulu lewat tombol **Pesanan Selesai**, kemudian pilih secara terpisah antara **Cetak Struk** (pratinjau struk 58mm/80mm) atau **Tidak Perlu Cetak (Selesai)**.
 
-### 3. Kasir Point of Sale (POS) & Cetak Struk Thermal
-- **Katalog Menu Interaktif:** Klik kartu produk untuk menambahkan pesanan ke keranjang kasir tanpa batas stok, lengkap dengan indikator jumlah terjual pada periode aktif.
-- **Hitung Kembalian & Metode Pembayaran:** Mendukung pembayaran **Tunai**, **QRIS**, **Transfer Bank**, dan **Debit/Kredit** beserta perhitungan uang kembalian otomatis.
-- **Cetak Struk Kasir (Thermal Receipt):** Menampilkan struk belanja yang siap dicetak (*Print* 58mm/80mm) setelah transaksi disimpan, dan otomatis tercatat sebagai pemasukan di laporan keuangan.
+### 3. Laporan Keuangan & Grafik Perbandingan
+- Menampilkan **Untung Bersih**, proporsi arus kas, **Uang Masuk**, **Uang Keluar**, serta grafik perbandingan 2 batang besar (Chart.js) dan tabel riwayat transaksi yang bersih.
+- Mendukung filter periode **Harian**, **Bulanan**, dan **Tahunan** menggunakan klausa rentang tanggal *SARGable* yang ramah indeks B-Tree PostgreSQL, lengkap dengan unduhan CSV.
 
-### 4. Laporan Arus Kas & Laba Rugi Real-Time
-- **KPI Keuangan Otomatis:** Menghitung **Total Pemasukan**, **Total Pengeluaran**, **Keuntungan Bersih (`Pemasukan - Pengeluaran`)**, dan **Margin Keuntungan (`%`)**.
-- **Performa Kueri Terindeks (SARGable Date Range):** Filter rentang tanggal Harian, Bulanan, dan Tahunan dioptimalkan agar memanfaatkan B-Tree Index PostgreSQL secara maksimal.
-- **Manajemen Transaksi Lengkap:** Mendukung tambah transaksi kas manual, **Edit Transaksi**, **Hapus Transaksi**, filter jenis transaksi (Semua / Pemasukan / Pengeluaran), pencarian dengan *debounce*, *pagination*, grafik batang interaktif (Chart.js), dan **Ekspor CSV** (kompatibel penuh dengan Microsoft Excel).
+### 4. Katalog Menu & Rekap Porsi Terjual
+- Cukup isi **Nama Menu**, **Kategori** (`Makanan`, `Minuman`, `Jajanan`, atau kategori baru kustom), dan **Harga Jual Satuan (Rp)** tanpa kerumitan stok gudang.
+- Menghitung otomatis total porsi terjual, hasil penjualan per menu, serta menyoroti **Menu Paling Laris** sesuai periode aktif.
 
 ---
 
@@ -32,26 +29,55 @@ Aplikasi web full-stack untuk **Kasir Point of Sale (POS)**, **Manajemen Produk 
 
 ```text
 sistem-kasir-fullstack/
+├── client/                         # Kode sumber Frontend (React 19 + Vite)
+│   ├── index.html                  # Template HTML utama
+│   └── src/
+│       ├── components/             # Komponen UI reusable
+│       │   ├── AppHeader.jsx       # Masthead navigasi & bilah periode/tanggal
+│       │   ├── AppFooter.jsx       # Footer, navigasi bawah HP, & bar nota cepat
+│       │   ├── Icons.jsx           # Simbol SVG fungsional aksesibel
+│       │   ├── InteractiveBarChart.jsx # Grafik perbandingan 2 batang Chart.js
+│       │   ├── ReceiptModal.jsx    # Dialog pratinjau & cetak struk kasir
+│       │   └── ToastContainer.jsx  # Notifikasi status & galat
+│       ├── constants/
+│       │   └── catalog.js          # Konstanta kategori, label periode, & nominal cepat
+│       ├── pages/                  # Halaman utama aplikasi
+│       │   ├── AuthPage.jsx        # Halaman Masuk & Daftar Usaha Baru
+│       │   ├── DashboardPage.jsx   # Halaman Laporan Keuangan & Buku Kas
+│       │   ├── PosPage.jsx         # Halaman Kasir Pelayanan Pelanggan (POS)
+│       │   └── ProductsPage.jsx    # Halaman Katalog Harga Menu & Rekap Terjual
+│       ├── services/
+│       │   └── apiClient.js        # Klien HTTP terpusat & pengunduh laporan CSV
+│       ├── styles/                 # Arsitektur CSS modular
+│       │   ├── tokens.css          # Variabel warna, tipografi, fokus, & aturan cetak
+│       │   ├── layout.css          # Grid responsif 1 layar penuh desktop & HP
+│       │   └── components.css      # Gaya komponen kartu, tabel, form, & tiket nota
+│       ├── utils/
+│       │   └── formatters.js       # Pemformat Rupiah, tanggal lokal, & inisial toko
+│       ├── App.jsx                 # Pengelola state utama & perutean tampilan
+│       └── main.jsx                # Entry point aplikasi React
 ├── database/
-│   └── schema.sql            # Skema tabel PostgreSQL & kebijakan Row-Level Security (RLS)
-├── public/
-│   └── index.html            # Single-Page Application (Tailwind CSS + Chart.js + POS & Laporan)
-├── src/
+│   └── schema.sql                  # Skema tabel PostgreSQL, indeks, & kebijakan RLS
+├── public/                         # Hasil kompilasi produksi statis dari Vite (otomatis)
+├── src/                            # Kode sumber Backend (Express.js API)
+│   ├── config/
+│   │   └── env.js                  # Validasi terpusat variabel environment (.env)
 │   ├── middleware/
-│   │   ├── auth.js           # Verifikasi token JWT
-│   │   └── security.js       # Rate limiter & HTTP security headers
+│   │   ├── auth.js                 # Verifikasi JWT HS256 & validasi UUID pengguna
+│   │   └── security.js             # Rate limiter terukur & HTTP Security Headers (CSP)
 │   ├── routes/
-│   │   ├── auth.js           # Endpoint Register, Login, & Profil (/api/auth)
-│   │   ├── products.js       # Endpoint Produk & Rekap Produk Terjual (/api/products)
-│   │   ├── transactions.js   # Endpoint Arus Kas & Checkout Kasir POS (/api/transactions)
-│   │   └── reports.js        # Endpoint Ringkasan Laba Rugi & Ekspor CSV (/api/reports)
+│   │   ├── auth.js                 # Endpoint Register, Login, & Profil (/api/auth)
+│   │   ├── products.js             # Endpoint Katalog Menu & Rekap Terjual (/api/products)
+│   │   ├── transactions.js         # Endpoint Buku Kas & Checkout POS (/api/transactions)
+│   │   └── reports.js              # Endpoint Ringkasan Laba Rugi & CSV (/api/reports)
 │   ├── utils/
-│   │   └── helpers.js        # Helper tanggal lokal, SARGable date filter, & sanitasi CSV
-│   ├── db.js                 # Koneksi Pool PostgreSQL & wrapper transaksi RLS (withUserContext)
-│   ├── initDb.js             # Script migrasi skema database otomatis
-│   └── server.js             # Entry point Express.js server
-├── .env.example              # Contoh konfigurasi environment
-├── docker-compose.yml        # Konfigurasi PostgreSQL lokal via Docker
+│   │   └── helpers.js              # Normalisasi tanggal, klausa SARGable, & sanitasi CSV
+│   ├── db.js                       # Pool PostgreSQL & transaksi RLS (withUserContext)
+│   ├── initDb.js                   # Skrip inisialisasi skema database
+│   └── server.js                   # Konfigurasi aplikasi & server Express.js
+├── .env.example                    # Contoh variabel konfigurasi environment
+├── docker-compose.yml              # Konfigurasi PostgreSQL lokal via Docker
+├── vite.config.mjs                 # Konfigurasi bundler Vite
 └── package.json
 ```
 
@@ -59,52 +85,42 @@ sistem-kasir-fullstack/
 
 ## Cara Menjalankan Aplikasi
 
-### 1. Clone Repository & Install Dependensi
+### 1. Instal Dependensi
 ```bash
-git clone https://github.com/mekel25/Kasirku.git
-cd Kasirku
 npm install
 ```
 
-### 2. Konfigurasi File `.env`
-Salin file `.env.example` menjadi `.env`:
-```bash
-cp .env.example .env
-```
-*(Di Windows PowerShell: `Copy-Item .env.example .env`)*
+### 2. Atur File `.env`
+Salin `.env.example` menjadi `.env` (`Copy-Item .env.example .env` di PowerShell), lalu sesuaikan `DATABASE_URL` dan `JWT_SECRET` (minimal 16 karakter):
 
-Pilih salah satu koneksi database PostgreSQL berikut di dalam file `.env`:
+- **Opsi A: Cloud PostgreSQL (Supabase Session Pooler IPv4 / Neon)**
+  ```env
+  DATABASE_URL=postgresql://postgres.xxxx:PASSWORD_ANDA@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+  PG_SSL=true
+  PG_SSL_REJECT_UNAUTHORIZED=false
+  ```
+- **Opsi B: Docker Lokal**
+  ```bash
+  docker compose up -d
+  ```
+  ```env
+  DATABASE_URL=postgresql://kasir_app:kasir_secret_123@localhost:5432/kasirku_db
+  PG_SSL=false
+  ```
 
-#### Opsi A: Menggunakan Supabase / Neon (Cloud PostgreSQL Gratis — Tanpa Install Docker)
-1. Buat project gratis di [Supabase](https://supabase.com) atau [Neon](https://neon.tech).
-2. Untuk **Supabase pada jaringan IPv4**, salin **Session Pooler Connection String** (port `5432`, host `aws-0-....pooler.supabase.com`) dan masukkan ke `.env`:
-   ```env
-   DATABASE_URL=postgresql://postgres.xxxx:PASSWORD_ANDA@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
-   PG_SSL=true
-   PG_SSL_REJECT_UNAUTHORIZED=false
-   ```
-
-#### Opsi B: Menggunakan Docker Desktop (Lokal)
-1. Jalankan container PostgreSQL:
-   ```bash
-   docker compose up -d
-   ```
-2. Pastikan konfigurasi `.env` menggunakan URL lokal:
-   ```env
-   DATABASE_URL=postgresql://kasir_app:kasir_secret_123@localhost:5432/kasirku_db
-   PG_SSL=false
-   ```
-
-### 3. Jalankan Migrasi Database
-Jalankan perintah berikut satu kali untuk membuat tabel dan mengaktifkan kebijakan PostgreSQL RLS:
+### 3. Inisialisasi Skema Database (Satu Kali)
 ```bash
 npm run db:init
 ```
 
-### 4. Jalankan Server
+### 4. Build Frontend & Jalankan Server
+Jika mengubah kode di `client/`, jalankan build terlebih dahulu:
+```bash
+npm run build
+```
+Lalu jalankan server utama:
 ```bash
 npm start
 ```
-*(Atau `npm run dev` untuk mode pengembangan dengan auto-reload).*
 
-Buka browser dan akses: **`http://localhost:3000`**
+Buka browser di **`http://localhost:3000`**.

@@ -6,7 +6,6 @@ const { normalizeDateStr, buildSargablePeriodClause, escapeCsvCell } = require('
 const router = express.Router();
 router.use(authenticateToken);
 
-// GET /api/reports/summary?period=daily|monthly|yearly&date=YYYY-MM-DD
 router.get('/summary', async (req, res) => {
   try {
     const { period = 'monthly', date } = req.query;
@@ -14,8 +13,9 @@ router.get('/summary', async (req, res) => {
     const safeDate = normalizeDateStr(date);
 
     const data = await withUserContext(req.user.id, async (client) => {
-      const params = [];
-      const whereClause = buildSargablePeriodClause(safePeriod, safeDate, params);
+      const params = [req.user.id];
+      const periodClause = buildSargablePeriodClause(safePeriod, safeDate, params);
+      const whereClause = `user_id = $1 AND ${periodClause}`;
 
       let seriesQuery = '';
       if (safePeriod === 'daily') {
@@ -83,14 +83,13 @@ router.get('/summary', async (req, res) => {
       };
     });
 
-    res.json(data);
+    return res.json(data);
   } catch (err) {
-    console.error('Report summary error:', err);
-    res.status(500).json({ error: 'Gagal menghitung ringkasan laporan.' });
+    console.error('Report summary error:', err.message);
+    return res.status(500).json({ error: 'Gagal menghitung ringkasan laporan.' });
   }
 });
 
-// GET /api/reports/export?period=daily|monthly|yearly&date=YYYY-MM-DD
 router.get('/export', async (req, res) => {
   try {
     const { period = 'monthly', date } = req.query;
@@ -98,8 +97,8 @@ router.get('/export', async (req, res) => {
     const safeDate = normalizeDateStr(date);
 
     const rows = await withUserContext(req.user.id, async (client) => {
-      const params = [];
-      const whereClause = buildSargablePeriodClause(safePeriod, safeDate, params);
+      const params = [req.user.id];
+      const periodClause = buildSargablePeriodClause(safePeriod, safeDate, params);
 
       const result = await client.query(
         `SELECT TO_CHAR(transaction_date, 'YYYY-MM-DD') AS tanggal,
@@ -109,7 +108,7 @@ router.get('/export', async (req, res) => {
                 payment_method AS metode_pembayaran,
                 description AS keterangan
          FROM transactions
-         WHERE ${whereClause}
+         WHERE user_id = $1 AND ${periodClause}
          ORDER BY transaction_date DESC, created_at DESC`,
         params
       );
@@ -135,10 +134,10 @@ router.get('/export', async (req, res) => {
       'Content-Disposition',
       `attachment; filename="laporan-kasir-${safePeriod}-${safeDate}.csv"`
     );
-    res.send('\uFEFF' + header + csvRows);
+    return res.send('\uFEFF' + header + csvRows);
   } catch (err) {
-    console.error('Export CSV error:', err);
-    res.status(500).json({ error: 'Gagal mengekspor laporan CSV.' });
+    console.error('Export CSV error:', err.message);
+    return res.status(500).json({ error: 'Gagal mengekspor laporan CSV.' });
   }
 });
 

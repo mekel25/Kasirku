@@ -1,0 +1,588 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { DEFAULT_CATEGORIES, PERIOD_LABELS } from './constants/catalog';
+import { getLocalToday } from './utils/formatters';
+import { apiRequest, downloadReportCsv } from './services/apiClient';
+import AppHeader from './components/AppHeader';
+import AppFooter from './components/AppFooter';
+import ToastContainer from './components/ToastContainer';
+import ReceiptModal from './components/ReceiptModal';
+import AuthPage from './pages/AuthPage';
+import DashboardPage from './pages/DashboardPage';
+import PosPage from './pages/PosPage';
+import ProductsPage from './pages/ProductsPage';
+
+export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem('kasirku_token') || null);
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('kasirku_user') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [activeNav, setActiveNav] = useState('dashboard');
+  const [period, setPeriod] = useState('monthly');
+  const [selectedDate, setSelectedDate] = useState(getLocalToday);
+  const [clock, setClock] = useState({ dateStr: '', timeStr: '' });
+
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
+  const [submittingTx, setSubmittingTx] = useState(false);
+  const [submittingProd, setSubmittingProd] = useState(false);
+  const [submittingPos, setSubmittingPos] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  const [toasts, setToasts] = useState([]);
+  const addToast = useCallback((message, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const [summary, setSummary] = useState({
+    totalIncome: 0,
+    totalExpense: 0,
+    netProfit: 0,
+    profitMargin: 0,
+    totalTransactions: 0,
+    series: [],
+  });
+  const [transactions, setTransactions] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [txTypeFilter, setTxTypeFilter] = useState('all');
+  const [txSearch, setTxSearch] = useState('');
+
+  const [txForm, setTxForm] = useState({
+    editId: '',
+    type: 'income',
+    amount: '',
+    category: '',
+    paymentMethod: 'Tunai',
+    transactionDate: getLocalToday(),
+    description: '',
+  });
+
+  const [products, setProducts] = useState([]);
+  const [customCategories, setCustomCategories] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('kasirku_custom_categories') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [prodForm, setProdForm] = useState({
+    editId: '',
+    name: '',
+    category: 'Makanan',
+    sellingPrice: '',
+  });
+
+  const [cart, setCart] = useState([]);
+  const [posNote, setPosNote] = useState('');
+  const [completedOrder, setCompletedOrder] = useState(null);
+  const [receiptModal, setReceiptModal] = useState(null);
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClock({
+        dateStr: now.toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+        timeStr: now.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      });
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleLogout = useCallback((msg) => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('kasirku_token');
+    localStorage.removeItem('kasirku_user');
+    if (msg) setAuthError(msg);
+  }, []);
+
+  const apiFetch = useCallback(
+    (url, options = {}) =>
+      apiRequest(url, {
+        ...options,
+        token,
+        onUnauthorized: handleLogout,
+      }),
+    [token, handleLogout]
+  );
+
+  const fetchSummary = useCallback(async () => {
+    if (!token) return;
+    const data = await apiFetch(`/api/reports/summary?period=${period}&date=${selectedDate}`);
+    setSummary(data);
+  }, [token, period, selectedDate, apiFetch]);
+
+  const fetchTransactions = useCallback(
+    async (pageNum = 1) => {
+      if (!token) return;
+      const data = await apiFetch(
+        `/api/transactions?period=${period}&date=${selectedDate}&type=${txTypeFilter}&page=${pageNum}&limit=25&search=${encodeURIComponent(
+          txSearch.trim()
+        )}`
+      );
+      setTransactions(data.transactions || []);
+      if (data.pagination) setPagination(data.pagination);
+    },
+    [token, period, selectedDate, txTypeFilter, txSearch, apiFetch]
+  );
+
+  const fetchProducts = useCallback(async () => {
+    if (!token) return;
+    const data = await apiFetch(`/api/products?period=${period}&date=${selectedDate}`);
+    setProducts(data.products || []);
+  }, [token, period, selectedDate, apiFetch]);
+
+  const refreshAll = useCallback(async () => {
+    if (!token) return;
+    setDataLoading(true);
+    setDataError('');
+    try {
+      await Promise.all([fetchSummary(), fetchTransactions(1), fetchProducts()]);
+    } catch (err) {
+      setDataError(err.message || 'Gagal memuat data pembukuan.');
+    } finally {
+      setDataLoading(false);
+    }
+  }, [token, fetchSummary, fetchTransactions, fetchProducts]);
+
+  useEffect(() => {
+    if (token) {
+      refreshAll();
+    }
+  }, [token, period, selectedDate, refreshAll]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const t = setTimeout(() => {
+      fetchTransactions(1).catch((err) => setDataError(err.message));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [token, txTypeFilter, txSearch, fetchTransactions]);
+
+  const allCategories = useMemo(() => {
+    const fromDb = products.map((p) => p.category).filter(Boolean);
+    return Array.from(new Set([...DEFAULT_CATEGORIES, ...customCategories, ...fromDb]));
+  }, [products, customCategories]);
+
+  const cartTotal = useMemo(
+    () => cart.reduce((acc, item) => acc + item.price * item.qty, 0),
+    [cart]
+  );
+  const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
+
+  const handleLogin = async ({ email, password }) => {
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const data = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      setToken(data.token);
+      setUser(data.user);
+      localStorage.setItem('kasirku_token', data.token);
+      localStorage.setItem('kasirku_user', JSON.stringify(data.user));
+      addToast(`Selamat bekerja kembali, ${data.user.fullName}.`);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleRegister = async ({ businessName, fullName, email, password }) => {
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const data = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ businessName, fullName, email, password }),
+      });
+      setToken(data.token);
+      setUser(data.user);
+      localStorage.setItem('kasirku_token', data.token);
+      localStorage.setItem('kasirku_user', JSON.stringify(data.user));
+      addToast(`Buku kas untuk ${data.user.businessName} siap digunakan.`);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const resetTxForm = () => {
+    setTxForm({
+      editId: '',
+      type: 'income',
+      amount: '',
+      category: '',
+      paymentMethod: 'Tunai',
+      transactionDate: selectedDate,
+      description: '',
+    });
+  };
+
+  const handleTxSubmit = async (e) => {
+    e.preventDefault();
+    setSubmittingTx(true);
+    const payload = {
+      type: txForm.type,
+      amount: Number(txForm.amount),
+      category: txForm.category,
+      paymentMethod: txForm.paymentMethod || 'Tunai',
+      transactionDate: txForm.transactionDate,
+      description: txForm.description,
+    };
+
+    try {
+      if (txForm.editId) {
+        await apiFetch(`/api/transactions/${txForm.editId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        addToast('Catatan keuangan berhasil diperbarui.');
+      } else {
+        await apiFetch('/api/transactions', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        addToast('Catatan keuangan berhasil disimpan.');
+      }
+      resetTxForm();
+      await refreshAll();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSubmittingTx(false);
+    }
+  };
+
+  const handleDeleteTx = async (id) => {
+    try {
+      await apiFetch(`/api/transactions/${id}`, { method: 'DELETE' });
+      addToast('Catatan transaksi berhasil dihapus.');
+      await refreshAll();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleAddCustomCategory = (rawCategory) => {
+    const clean = String(rawCategory || '').trim();
+    if (!clean) {
+      addToast('Ketik nama kategori baru terlebih dahulu.', 'error');
+      return false;
+    }
+    if (!allCategories.includes(clean)) {
+      const updated = [...customCategories, clean];
+      setCustomCategories(updated);
+      localStorage.setItem('kasirku_custom_categories', JSON.stringify(updated));
+    }
+    setProdForm((prev) => ({ ...prev, category: clean }));
+    addToast(`Kategori "${clean}" siap dipilih.`);
+    return true;
+  };
+
+  const resetProdForm = () => {
+    setProdForm({
+      editId: '',
+      name: '',
+      category: 'Makanan',
+      sellingPrice: '',
+    });
+  };
+
+  const handleProductSubmit = async (e) => {
+    e.preventDefault();
+    setSubmittingProd(true);
+    const payload = {
+      name: prodForm.name,
+      category: prodForm.category,
+      sellingPrice: Number(prodForm.sellingPrice),
+    };
+    try {
+      if (prodForm.editId) {
+        await apiFetch(`/api/products/${prodForm.editId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        addToast('Data menu berhasil diperbarui.');
+      } else {
+        await apiFetch('/api/products', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        addToast('Menu baru berhasil ditambahkan.');
+      }
+      resetProdForm();
+      await fetchProducts();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSubmittingProd(false);
+    }
+  };
+
+  const handleDeleteProduct = async (id) => {
+    try {
+      await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
+      addToast('Menu berhasil dihapus dari daftar.');
+      await fetchProducts();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const addToCart = (product) => {
+    if (completedOrder) {
+      setCompletedOrder(null);
+    }
+    setCart((prev) => {
+      const idx = prev.findIndex((item) => item.productId === product.id);
+      if (idx > -1) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], qty: copy[idx].qty + 1 };
+        return copy;
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          price: product.selling_price,
+          qty: 1,
+        },
+      ];
+    });
+  };
+
+  const updateCartQty = (productId, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.productId === productId ? { ...item, qty: item.qty + delta } : item
+        )
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const handlePosCheckout = async (e) => {
+    e.preventDefault();
+    if (cart.length === 0) {
+      addToast('Pilih minimal 1 menu sebelum menyelesaikan pesanan.', 'error');
+      return;
+    }
+    setSubmittingPos(true);
+    try {
+      const res = await apiFetch('/api/transactions/pos-checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: cart.map((c) => ({ productId: c.productId, qty: c.qty })),
+          cashReceived: cartTotal,
+          description: posNote,
+          transactionDate: selectedDate,
+        }),
+      });
+      setCart([]);
+      setPosNote('');
+      setCompletedOrder(res.receipt);
+      addToast('Pesanan selesai dan tercatat di buku kas.');
+      await refreshAll();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSubmittingPos(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    try {
+      await downloadReportCsv({
+        period,
+        date: selectedDate,
+        token,
+        onUnauthorized: handleLogout,
+      });
+      addToast('Laporan CSV berhasil diunduh.');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  if (!token || !user) {
+    return (
+      <AuthPage
+        authError={authError}
+        setAuthError={setAuthError}
+        authLoading={authLoading}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+      />
+    );
+  }
+
+  const periodLabel = PERIOD_LABELS[period] || 'Bulanan';
+  const pageTitle =
+    activeNav === 'dashboard'
+      ? 'Laporan Keuangan & Buku Kas'
+      : activeNav === 'pos'
+        ? 'Kasir Pelayanan Pelanggan (POS)'
+        : 'Katalog Harga Menu & Rekap Terjual';
+
+  const pageSubtitle =
+    activeNav === 'dashboard'
+      ? `Menampilkan rekap periode ${periodLabel} (${selectedDate}) untuk ${user.businessName}.`
+      : activeNav === 'pos'
+        ? 'Ketuk menu di sebelah kiri untuk menghitung pesanan pelanggan secara langsung.'
+        : `Kelola daftar harga menu dan pantau porsi terjual periode ${periodLabel}.`;
+
+  return (
+    <div className="app-shell">
+      <a href="#konten-utama" className="skip-link no-print">
+        Langsung ke konten utama
+      </a>
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      <AppHeader
+        user={user}
+        activeNav={activeNav}
+        onSelectNav={setActiveNav}
+        cartCount={cartCount}
+        clock={clock}
+        onLogout={handleLogout}
+        pageTitle={pageTitle}
+        pageSubtitle={pageSubtitle}
+        period={period}
+        onChangePeriod={setPeriod}
+        selectedDate={selectedDate}
+        onChangeDate={setSelectedDate}
+        exportingCsv={exportingCsv}
+        onExportCsv={handleExportCsv}
+      />
+
+      <main id="konten-utama" className="workspace-main fluid-container no-print">
+        <div className="section-stack">
+          {dataLoading && (
+            <div className="state-banner state-banner-loading" role="status" aria-live="polite">
+              <span>Memuat data pembukuan periode {periodLabel}...</span>
+            </div>
+          )}
+
+          {dataError && (
+            <div className="state-banner state-banner-error" role="alert">
+              <span>Kendala memuat data: {dataError}</span>
+              <button type="button" onClick={refreshAll} className="btn-secondary">
+                Muat Ulang Data
+              </button>
+            </div>
+          )}
+
+          {activeNav === 'dashboard' && (
+            <DashboardPage
+              periodLabel={periodLabel}
+              selectedDate={selectedDate}
+              summary={summary}
+              transactions={transactions}
+              pagination={pagination}
+              txTypeFilter={txTypeFilter}
+              setTxTypeFilter={setTxTypeFilter}
+              txSearch={txSearch}
+              setTxSearch={setTxSearch}
+              txForm={txForm}
+              setTxForm={setTxForm}
+              onResetTxForm={resetTxForm}
+              onSubmitTx={handleTxSubmit}
+              submittingTx={submittingTx}
+              onDeleteTx={handleDeleteTx}
+              onChangePage={fetchTransactions}
+            />
+          )}
+
+          {activeNav === 'pos' && (
+            <PosPage
+              products={products}
+              allCategories={allCategories}
+              cart={cart}
+              cartCount={cartCount}
+              cartTotal={cartTotal}
+              onAddToCart={addToCart}
+              onUpdateCartQty={updateCartQty}
+              onClearCart={() => setCart([])}
+              posNote={posNote}
+              setPosNote={setPosNote}
+              onSubmitPosCheckout={handlePosCheckout}
+              submittingPos={submittingPos}
+              completedOrder={completedOrder}
+              onOpenReceipt={(order) => {
+                setReceiptModal(order);
+                setCompletedOrder(null);
+              }}
+              onDismissCompletedOrder={() => setCompletedOrder(null)}
+              onGoToProducts={() => setActiveNav('products')}
+            />
+          )}
+
+          {activeNav === 'products' && (
+            <ProductsPage
+              periodLabel={periodLabel}
+              products={products}
+              allCategories={allCategories}
+              prodForm={prodForm}
+              setProdForm={setProdForm}
+              onResetProdForm={resetProdForm}
+              onSubmitProduct={handleProductSubmit}
+              submittingProd={submittingProd}
+              onAddCustomCategory={handleAddCustomCategory}
+              onDeleteProduct={handleDeleteProduct}
+            />
+          )}
+        </div>
+      </main>
+
+      <AppFooter
+        businessName={user.businessName}
+        periodLabel={periodLabel}
+        selectedDate={selectedDate}
+        activeNav={activeNav}
+        onSelectNav={setActiveNav}
+        cartCount={cartCount}
+        cartTotal={cartTotal}
+        completedOrder={completedOrder}
+      />
+
+      <ReceiptModal
+        receipt={receiptModal}
+        businessName={user.businessName}
+        onClose={() => setReceiptModal(null)}
+      />
+    </div>
+  );
+}
